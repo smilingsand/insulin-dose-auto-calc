@@ -1,8 +1,10 @@
 """食品名称搜索（ARCHITECTURE 4.2）。
 
-- 含中文字符的查询：先做子串匹配（完全相等 > 前缀 > 包含，命中排前），
-  再用 rapidfuzz 对中文名和别名补充；
-- 英文查询：rapidfuzz WRatio（不区分大小写），低于阈值的过滤掉。
+- 按查询文字选字段：含中文字符搜 name_zh + aliases，否则搜 name_en（不看界面语言设置）。
+- 规则相当于 like '%关键字%'（不区分大小写）：所有子串命中全部列出并排在前面，
+  完全相等 > 前缀 > 包含，同级名称短的优先。
+- 模糊匹配只作补充：排在所有子串命中之后，最多 FUZZY_MAX 条，标记 match="fuzzy"。
+  英文用 rapidfuzz WRatio，用来容忍拼写错误（如 "banan"）。
 - 名称列表在启动时按数据集预先建好，每次请求不重复处理。
 """
 
@@ -11,24 +13,27 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 from rapidfuzz import fuzz, process
 
 from backend.app.data_loader import FoodDataset, FoodItem
 
-DEFAULT_LIMIT = 10
-MAX_LIMIT = 30
+MAX_LIMIT = 200  # 足够列出所有子串命中（如 AUSNUT 中文名含"米"的 158 条）
+DEFAULT_LIMIT = MAX_LIMIT
 
-ENGLISH_SCORE_CUTOFF = 60  # 英文 WRatio 阈值，可调
-CHINESE_FUZZY_CUTOFF = 60  # 中文模糊补充阈值，可调
-FUZZY_SCORE_CAP = 79  # 模糊分数封顶，保证不盖过子串命中
+FUZZY_SCORE_CUTOFF = 60  # 模糊补充的 WRatio 阈值（中英文共用），可调
+FUZZY_MAX = 10  # 模糊补充最多条数，避免候选列表被相似项淹没
+FUZZY_SCORE_CAP = 79  # 模糊分数封顶，保证排在子串命中之后
 
 SCORE_EXACT = 100
 SCORE_PREFIX = 95
 SCORE_CONTAINS = 90
-ALIAS_PENALTY = 5  # 别名命中比主名称命中略低
+ALIAS_PENALTY = 5  # 别名命中比主名称命中略低（仍高于任何模糊结果）
 
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
+
+Match = Literal["substring", "fuzzy"]
 
 
 def has_chinese(text: str) -> bool:
@@ -39,6 +44,25 @@ def has_chinese(text: str) -> bool:
 class SearchHit:
     item: FoodItem
     score: float
+    match: Match
+
+
+@dataclass
+class _Names:
+    """一组小写名称；idx 指回数据集 items，is_alias 标记来自别名的条目。"""
+
+    idx: list[int]
+    names: list[str]
+    is_alias: list[bool]
+
+    def add(self, item_idx: int, name: str, is_alias: bool = False) -> None:
+        self.idx.append(item_idx)
+        self.names.append(name.lower())
+        self.is_alias.append(is_alias)
+
+
+def _new_names() -> _Names:
+    return _Names([], [], [])
 
 
 class SearchIndex:
@@ -46,75 +70,72 @@ class SearchIndex:
 
     def __init__(self, dataset: FoodDataset):
         self.items = dataset.items
-        # 英文：只收有英文名的条目，idx 指回 items
-        self.en_idx: list[int] = []
-        self.en_names: list[str] = []
-        # 中文：名称和别名各占一条，entries 的第三项标记是否来自别名
-        self.zh_idx: list[int] = []
-        self.zh_names: list[str] = []
-        self.zh_is_alias: list[bool] = []
+        self.en = _new_names()
+        self.zh = _new_names()  # 中文名和别名各占一条
         for i, item in enumerate(dataset.items):
             if item.name_en:
-                self.en_idx.append(i)
-                self.en_names.append(item.name_en.lower())
+                self.en.add(i, item.name_en)
             if item.name_zh:
-                self._add_zh(i, item.name_zh, False)
+                self.zh.add(i, item.name_zh)
             for alias in item.aliases:
                 if alias:
-                    self._add_zh(i, alias, True)
-
-    def _add_zh(self, idx: int, name: str, is_alias: bool) -> None:
-        self.zh_idx.append(idx)
-        self.zh_names.append(name.lower())
-        self.zh_is_alias.append(is_alias)
+                    self.zh.add(i, alias, is_alias=True)
 
     def search(self, query: str, limit: int = DEFAULT_LIMIT) -> list[SearchHit]:
         q = query.strip().lower()
         limit = max(1, min(limit, MAX_LIMIT))
         if not q:
             return []
-        scored = self._search_zh(q) if has_chinese(q) else self._search_en(q)
-        # 分数高优先，同分时名称短的优先，再按原表顺序保证稳定
-        ranked = sorted(scored.items(), key=lambda kv: (-kv[1][0], kv[1][1], kv[0]))
-        return [SearchHit(self.items[i], score) for i, (score, _) in ranked[:limit]]
+        names = self.zh if has_chinese(q) else self.en
 
-    def _search_en(self, q: str) -> dict[int, tuple[float, int]]:
-        scored: dict[int, tuple[float, int]] = {}
-        for _, score, pos in process.extract(
-            q, self.en_names, scorer=fuzz.WRatio, score_cutoff=ENGLISH_SCORE_CUTOFF, limit=None
-        ):
-            scored[self.en_idx[pos]] = (float(score), len(self.en_names[pos]))
-        return scored
+        # item idx -> (score, 名称长度)
+        substring = _substring_hits(q, names)
+        fuzzy = _fuzzy_hits(q, names, exclude=substring)
 
-    def _search_zh(self, q: str) -> dict[int, tuple[float, int]]:
-        scored: dict[int, tuple[float, int]] = {}
+        def ranked(scored: dict[int, tuple[float, int]]) -> list[tuple[int, float]]:
+            order = sorted(scored.items(), key=lambda kv: (-kv[1][0], kv[1][1], kv[0]))
+            return [(i, s) for i, (s, _) in order]
 
-        def keep(idx: int, score: float, length: int) -> None:
-            cur = scored.get(idx)
-            if cur is None or (score, -length) > (cur[0], -cur[1]):
-                scored[idx] = (score, length)
+        hits = [SearchHit(self.items[i], s, "substring") for i, s in ranked(substring)]
+        hits += [SearchHit(self.items[i], s, "fuzzy") for i, s in ranked(fuzzy)[:FUZZY_MAX]]
+        return hits[:limit]
 
-        # 1. 子串匹配
-        for pos, name in enumerate(self.zh_names):
-            if q not in name:
-                continue
-            if name == q:
-                score = SCORE_EXACT
-            elif name.startswith(q):
-                score = SCORE_PREFIX
-            else:
-                score = SCORE_CONTAINS
-            if self.zh_is_alias[pos]:
-                score -= ALIAS_PENALTY
-            keep(self.zh_idx[pos], score, len(name))
 
-        # 2. 模糊补充
-        for _, score, pos in process.extract(
-            q, self.zh_names, scorer=fuzz.WRatio, score_cutoff=CHINESE_FUZZY_CUTOFF, limit=None
-        ):
-            # keep 只会取更高分，子串命中的分数（≥ 85）不会被封顶后的模糊分数降低
-            keep(self.zh_idx[pos], min(float(score), FUZZY_SCORE_CAP), len(self.zh_names[pos]))
-        return scored
+def _keep(scored: dict[int, tuple[float, int]], idx: int, score: float, length: int) -> None:
+    """同一食品多个名称命中时，取分数高的；同分取名称短的。"""
+    cur = scored.get(idx)
+    if cur is None or (score, -length) > (cur[0], -cur[1]):
+        scored[idx] = (score, length)
+
+
+def _substring_hits(q: str, names: _Names) -> dict[int, tuple[float, int]]:
+    scored: dict[int, tuple[float, int]] = {}
+    for pos, name in enumerate(names.names):
+        if q not in name:
+            continue
+        if name == q:
+            score = SCORE_EXACT
+        elif name.startswith(q):
+            score = SCORE_PREFIX
+        else:
+            score = SCORE_CONTAINS
+        if names.is_alias[pos]:
+            score -= ALIAS_PENALTY
+        _keep(scored, names.idx[pos], score, len(name))
+    return scored
+
+
+def _fuzzy_hits(
+    q: str, names: _Names, exclude: Mapping[int, object]
+) -> dict[int, tuple[float, int]]:
+    scored: dict[int, tuple[float, int]] = {}
+    for _, score, pos in process.extract(
+        q, names.names, scorer=fuzz.WRatio, score_cutoff=FUZZY_SCORE_CUTOFF, limit=None
+    ):
+        idx = names.idx[pos]
+        if idx not in exclude:
+            _keep(scored, idx, min(float(score), FUZZY_SCORE_CAP), len(names.names[pos]))
+    return scored
 
 
 def build_indexes(datasets: Mapping[str, FoodDataset]) -> dict[str, SearchIndex]:

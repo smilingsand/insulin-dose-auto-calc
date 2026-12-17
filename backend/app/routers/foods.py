@@ -31,7 +31,7 @@ def search_foods(
         raise ApiError("VALUE_OUT_OF_RANGE", "limit", 422)
     index = request.app.state.search_indexes[dataset]
     return [
-        FoodSearchHit(**food_out(hit.item), score=round(hit.score, 1))
+        FoodSearchHit(**food_out(hit.item), score=round(hit.score, 1), match=hit.match)
         for hit in index.search(q, limit)
     ]
 

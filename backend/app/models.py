@@ -78,3 +78,4 @@ class FoodOut(BaseModel):
 
 class FoodSearchHit(FoodOut):
     score: float
+    match: Literal["substring", "fuzzy"]  # fuzzy = 不含关键字、只是相似的补充结果

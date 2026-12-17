@@ -49,12 +49,12 @@ def test_search_returns_fields_and_score(client):
     resp = client.get("/api/foods/search", params={"dataset": "ausnut2023", "q": "banan"})
     assert resp.status_code == 200
     hits = resp.json()
-    assert 0 < len(hits) <= 10
+    assert hits
     first = hits[0]
     assert "banana" in first["name_en"].lower()
     assert set(first) >= {
         "id", "name_en", "name_zh", "category", "carb_per_100g",
-        "sugar_alcohol_flag", "nutrients", "score",
+        "sugar_alcohol_flag", "nutrients", "score", "match",
     }
     assert set(first["nutrients"]) == {
         "energy_kj", "protein_g", "fat_g", "carb_g", "fiber_g", "sodium_mg",
@@ -72,7 +72,7 @@ def test_search_empty_query(client):
     assert resp.json() == []
 
 
-@pytest.mark.parametrize("limit", [0, 31])
+@pytest.mark.parametrize("limit", [0, 201])
 def test_search_limit_out_of_range(client, limit):
     resp = client.get("/api/foods/search", params={"dataset": "cn_food", "q": "米", "limit": limit})
     assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "limit")

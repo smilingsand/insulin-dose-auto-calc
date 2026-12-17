@@ -3,7 +3,9 @@ import pytest
 from backend.app import config
 from backend.app.data_loader import FoodDataset, FoodItem, load_dataset
 from backend.app.search import (
-    ENGLISH_SCORE_CUTOFF,
+    DEFAULT_LIMIT,
+    FUZZY_MAX,
+    FUZZY_SCORE_CUTOFF,
     MAX_LIMIT,
     SearchIndex,
     has_chinese,
@@ -36,7 +38,7 @@ def test_has_chinese():
     assert not has_chinese("apple")
 
 
-def test_english_typo_hits_banana(au_index):
+def test_english_partial_word_hits_banana(au_index):
     hits = au_index.search("banan")
     assert hits
     assert "banana" in (hits[0].item.name_en or "").lower()
@@ -48,13 +50,47 @@ def test_english_case_insensitive(au_index):
     assert lower == upper
 
 
-def test_english_misspelling_with_real_data(au_index):
-    hits = au_index.search("bananna")
+def test_english_misspelling_found_by_fuzzy(au_index):
+    hits = au_index.search("bananna")  # 拼写错误，没有子串命中
+    assert all(h.match == "fuzzy" for h in hits)
     assert any("banana" in (h.item.name_en or "").lower() for h in hits)
 
 
+def _like(index, q):
+    """相当于 like '%q%'（不区分大小写）的食品 id 集合，作为对照。"""
+    q = q.lower()
+    if has_chinese(q):
+        return {
+            i.id for i in index.items
+            if q in (i.name_zh or "").lower() or any(q in a.lower() for a in i.aliases)
+        }
+    return {i.id for i in index.items if q in (i.name_en or "").lower()}
+
+
+@pytest.mark.parametrize(
+    ("index_name", "q"),
+    [
+        ("cn_index", "米"),
+        ("au_index", "米"),  # 158 条，验证上限足够列出全部
+        ("cn_index", "米饭"),
+        ("au_index", "egg"),
+        ("au_index", "rice"),
+        ("au_index", "Bread"),
+        ("cn_index", "banana"),
+    ],
+)
+def test_all_like_hits_listed_before_fuzzy(request, index_name, q):
+    index = request.getfixturevalue(index_name)
+    like = _like(index, q)
+    hits = index.search(q)
+    substring = [h for h in hits if h.match == "substring"]
+    assert {h.item.id for h in substring} == like  # 一个不漏，也不多
+    assert hits[: len(substring)] == substring  # 全部排在模糊结果前面
+    assert len(hits) - len(substring) <= FUZZY_MAX
+
+
 def test_chinese_substring_on_real_data(cn_index):
-    hits = cn_index.search("苹果")
+    hits = [h for h in cn_index.search("苹果") if h.match == "substring"]
     assert hits
     assert all("苹果" in (h.item.name_zh or "") for h in hits)
 
@@ -77,14 +113,28 @@ def test_chinese_substring_ranks_above_fuzzy():
     assert ids[0] == "d"  # 完全相等
     assert ids[1] == "b"  # 前缀
     assert ids[2] == "a"  # 包含
-    assert "c" not in ids[:3]
+    assert [h.match for h in hits[:3]] == ["substring"] * 3
+    assert all(h.match == "fuzzy" for h in hits[3:])
 
 
 def test_chinese_fuzzy_supplements_substring():
     idx = _index(_item("a", zh="西红柿炒鸡蛋"), _item("b", zh="西红柿炒鸡蛋汤"))
     hits = idx.search("西红柿炒鸡旦")  # 错别字，没有子串命中
     assert {h.item.id for h in hits} == {"a", "b"}
-    assert all(h.score < 80 for h in hits)
+    assert all(h.score < 80 and h.match == "fuzzy" for h in hits)
+
+
+def test_english_substring_ranks_above_fuzzy():
+    idx = _index(_item("a", en="Rice cake"), _item("b", en="Rce"), _item("c", en="Fried rice"))
+    hits = idx.search("RICE")
+    assert [(h.item.id, h.match) for h in hits[:2]] == [("a", "substring"), ("c", "substring")]
+    assert all(h.match == "fuzzy" for h in hits[2:])
+
+
+def test_fuzzy_supplements_capped():
+    items = [_item(f"x{i}", en=f"Ric{i:02d}") for i in range(30)]
+    hits = _index(*items).search("rice")
+    assert 0 < len(hits) <= FUZZY_MAX
 
 
 def test_alias_ranks_below_main_name_on_equal_match():
@@ -95,12 +145,13 @@ def test_alias_ranks_below_main_name_on_equal_match():
 
 
 def test_limit_default_and_custom(au_index):
-    assert len(au_index.search("rice")) == 10
+    assert DEFAULT_LIMIT == MAX_LIMIT == 200
     assert len(au_index.search("rice", limit=3)) == 3
 
 
-def test_limit_capped_at_max(au_index):
-    assert len(au_index.search("rice", limit=1000)) == MAX_LIMIT
+def test_limit_capped_at_max():
+    items = [_item(f"x{i}", en=f"Rice {i}") for i in range(MAX_LIMIT + 50)]
+    assert len(_index(*items).search("rice", limit=1000)) == MAX_LIMIT
 
 
 def test_limit_at_least_one(au_index):
@@ -115,7 +166,7 @@ def test_empty_query_returns_nothing(au_index):
 def test_unrelated_query_filtered_by_cutoff():
     idx = _index(_item("a", en="Banana, raw"))
     assert idx.search("zzzzqqqq") == []
-    assert ENGLISH_SCORE_CUTOFF == 60
+    assert FUZZY_SCORE_CUTOFF == 60
 
 
 def test_items_without_names_are_skipped():
@@ -134,5 +185,5 @@ def test_ties_prefer_shorter_name():
 
 
 def test_results_sorted_by_score_desc(au_index):
-    scores = [h.score for h in au_index.search("bread", limit=30)]
+    scores = [h.score for h in au_index.search("bread")]
     assert scores == sorted(scores, reverse=True)
