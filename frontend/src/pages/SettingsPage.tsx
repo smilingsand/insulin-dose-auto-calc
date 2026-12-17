@@ -24,12 +24,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base font-medium text-amber-900">
-          {t('settings.safetyNote')}
-        </p>
-        <p className="mt-2 text-sm text-gray-600">{t('settings.saveNote')}</p>
-      </div>
+      <p className="text-sm text-gray-600">{t('settings.saveNote')}</p>
 
       <section>
         <h2 className={sectionTitle}>{t('settings.language')}</h2>
@@ -56,7 +51,10 @@ export default function SettingsPage() {
       </section>
 
       <section key={formKey}>
-        <h2 className={sectionTitle}>{t('settings.paramsTitle')}</h2>
+        <h2 className={sectionTitle}>
+          {t('settings.paramsTitle')}{' '}
+          <span className="text-base font-medium text-amber-800">{t('settings.paramsRisk')}</span>
+        </h2>
         {!isComplete && (
           <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-900">
             {t('settings.incomplete')}

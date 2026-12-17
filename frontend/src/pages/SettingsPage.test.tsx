@@ -29,7 +29,7 @@ test('first open starts from the doctor values: complete, calculation allowed, n
   expect(screen.getByLabelText(/Target blood glucose/)).toHaveValue('7')
   expect(screen.getByLabelText(/Dose lower limit/)).toHaveValue('0')
   expect(screen.getByLabelText(/Dose upper limit/)).toHaveValue('31')
-  expect(screen.getByRole('note')).toHaveTextContent(/Consult your doctor to confirm every value/)
+  expect(screen.getByRole('heading', { name: /Calculation parameters.*Consult your doctor/ })).toBeInTheDocument()
   expect(screen.getByText(/set up each device once/)).toBeInTheDocument()
   expect(screen.queryByText(/no default/i)).not.toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
