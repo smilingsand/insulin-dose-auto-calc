@@ -143,7 +143,12 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
             role="tab"
             aria-selected={tab === id}
             disabled={!enabled}
-            onClick={() => setTab(id)}
+            onClick={() => {
+              if (id === tab) return
+              // 换一种输入方式：丢掉当前已选食品（否则已选食品卡片会一直挡在前面，页面看起来没有跳转）
+              setTab(id)
+              meal.clearItems()
+            }}
             className={`min-h-11 flex-1 rounded-md px-2 text-base ${
               tab === id ? 'bg-white font-medium text-blue-700 shadow-sm' : 'text-gray-600'
             } disabled:text-gray-400`}

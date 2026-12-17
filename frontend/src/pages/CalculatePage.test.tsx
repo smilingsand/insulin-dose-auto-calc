@@ -100,3 +100,36 @@ test('selected food survives a visit to the settings page', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(screen.getByTestId('selected-food')).toBeInTheDocument()
 })
+
+test('switching tabs after choosing a food goes to the other input and drops the chosen food', async () => {
+  saveCompleteSettings()
+  mockSearch({ items: [hit({})], match_count: 1, warnings: [] })
+  render(<App />)
+  await userEvent.type(screen.getByLabelText('Food name'), 'rice')
+  await userEvent.click(await screen.findByRole('button', { name: /Rice, white, boiled/ }))
+  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
+
+  // Search → Label
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Carbohydrate per 100 g')).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Label' })).toHaveAttribute('aria-selected', 'true')
+
+  // Label → Search（先选一个标签食品）
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '50')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Food name')).toBeInTheDocument()
+})
+
+test('clicking the tab that is already active keeps the chosen food', async () => {
+  saveCompleteSettings()
+  mockSearch({ items: [hit({})], match_count: 1, warnings: [] })
+  render(<App />)
+  await userEvent.type(screen.getByLabelText('Food name'), 'rice')
+  await userEvent.click(await screen.findByRole('button', { name: /Rice, white, boiled/ }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
+})
