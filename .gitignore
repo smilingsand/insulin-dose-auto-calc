@@ -4,11 +4,36 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+*.egg-info/
+build/
+
+# Node (the frontend also has its own frontend/.gitignore)
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Secrets and local config (never commit; Vercel/GitHub tokens live in their dashboards)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vercel/
+
+# Logs and temp files
+*.log
+*.tmp
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
 
 # Agent / dev-process content (not uploaded)
 .claude/
 CLAUDE.md
 proj-info/
 docs/
-
-# Frontend: node_modules/ and dist/ are ignored by frontend/.gitignore
