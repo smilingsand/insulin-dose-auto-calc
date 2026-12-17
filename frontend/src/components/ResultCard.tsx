@@ -7,15 +7,19 @@ interface Props {
   request: CalculateRequest
   response: CalculateResponse
   icrMode: IcrMode
+  showBreakdown?: boolean // 设置页的“显示算式拆解”，默认不显示
   ref?: Ref<HTMLElement>
 }
 
 // 剂量上下限警告：只提示，剂量原样显示（PRD 2.3）
 const LIMIT_WARNINGS = new Set(['DOSE_ABOVE_MAX', 'DOSE_BELOW_MIN'])
 
-// 结果卡片（PRD 3.1、ARCHITECTURE 5.4）：大号剂量 → 算式拆解 → 警告 → 免责声明。
+// 取整提示显示在剂量数字右侧，不进下面的警告列表
+const BESIDE_DOSE_WARNING = 'DOSE_ROUNDED_DOWN'
+
+// 结果卡片（PRD 3.1、ARCHITECTURE 5.4）：大号剂量（右侧是取整提示）→ 算式拆解（可选）→ 其他警告 → 免责声明。
 // 数字只做显示格式化；碳水 1 位小数（PRD 2.1）；"合计（取整前）"和取整提示一律向下截取，不能显示成比剂量更大的整数。
-export default function ResultCard({ request, response, icrMode, ref }: Props) {
+export default function ResultCard({ request, response, icrMode, showBreakdown = false, ref }: Props) {
   const { t, i18n } = useTranslation()
   const r = response
 
@@ -35,6 +39,8 @@ export default function ResultCard({ request, response, icrMode, ref }: Props) {
         return t(key)
     }
   }
+
+  const otherWarnings = r.warnings.filter((code) => code !== BESIDE_DOSE_WARNING)
 
   const rows: { label: string; value: string }[] = [
     ...r.items.map((it) => ({
@@ -74,24 +80,38 @@ export default function ResultCard({ request, response, icrMode, ref }: Props) {
       className="scroll-mt-16 rounded-lg border border-gray-200 p-4"
     >
       <h2 className="text-base font-medium text-gray-600">{t('result.title')}</h2>
-      <p className="mt-1 text-gray-900" data-testid="dose">
-        <span className="text-6xl font-bold text-blue-700">{r.dose}</span>
-        <span className="ml-2 text-2xl font-bold text-blue-700">{t('unit.u')}</span>
-      </p>
+      <div className="mt-1 flex items-center gap-3">
+        <p className="shrink-0 text-gray-900" data-testid="dose">
+          <span className="text-6xl font-bold text-blue-700">{r.dose}</span>
+          <span className="ml-2 text-2xl font-bold text-blue-700">{t('unit.u')}</span>
+        </p>
+        {r.warnings.includes(BESIDE_DOSE_WARNING) && (
+          <p
+            data-testid="dose-note"
+            className="min-w-0 rounded-lg border border-amber-300 bg-amber-50 p-2 text-base text-amber-900"
+          >
+            {warningText(BESIDE_DOSE_WARNING)}
+          </p>
+        )}
+      </div>
 
-      <h3 className="mt-4 text-base font-medium text-gray-800">{t('result.breakdown')}</h3>
-      <dl className="mt-2 divide-y divide-gray-100 border-y border-gray-100">
-        {rows.map((row) => (
-          <div key={row.label} className="py-2">
-            <dt className="text-sm text-gray-600">{row.label}</dt>
-            <dd className="text-base text-gray-900">{row.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {showBreakdown && (
+        <>
+          <h3 className="mt-4 text-base font-medium text-gray-800">{t('result.breakdown')}</h3>
+          <dl className="mt-2 divide-y divide-gray-100 border-y border-gray-100">
+            {rows.map((row) => (
+              <div key={row.label} className="py-2">
+                <dt className="text-sm text-gray-600">{row.label}</dt>
+                <dd className="text-base text-gray-900">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
 
-      {r.warnings.length > 0 && (
+      {otherWarnings.length > 0 && (
         <ul className="mt-4 space-y-2" aria-label={t('result.warnings')}>
-          {r.warnings.map((code) => (
+          {otherWarnings.map((code) => (
             <li
               key={code}
               className={`rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-900 ${

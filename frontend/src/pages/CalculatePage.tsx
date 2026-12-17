@@ -209,7 +209,13 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       )}
 
       {shown?.response && (
-        <ResultCard ref={resultRef} request={shown.request} response={shown.response} icrMode={shown.icrMode} />
+        <ResultCard
+          ref={resultRef}
+          request={shown.request}
+          response={shown.response}
+          icrMode={shown.icrMode}
+          showBreakdown={settings.showBreakdown}
+        />
       )}
     </div>
   )

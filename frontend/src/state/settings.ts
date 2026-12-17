@@ -17,6 +17,7 @@ export interface Settings {
   doseMin: number | null
   doseMax: number | null
   visibleNutrients: NutrientKey[]
+  showBreakdown: boolean // 结果页是否显示算式拆解，默认否
 }
 
 export type NumericSettingKey = 'icrStrong' | 'icrWeak' | 'isf' | 'targetBg' | 'doseMin' | 'doseMax'
@@ -30,6 +31,7 @@ export function initialSettings(): Settings {
     datasetId: DEFAULT_DATASET_ID,
     ...INITIAL_SETTINGS, // 医生提供的初始值，来自 params.json
     visibleNutrients: [],
+    showBreakdown: false,
   }
 }
 
@@ -55,6 +57,7 @@ export function sanitizeSettings(raw: unknown): Settings | null {
     visibleNutrients: Array.isArray(r.visibleNutrients)
       ? [...new Set(r.visibleNutrients.filter(isNutrientKey))]
       : [],
+    showBreakdown: r.showBreakdown === true,
   }
 }
 

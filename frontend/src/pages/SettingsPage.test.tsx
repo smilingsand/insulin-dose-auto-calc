@@ -55,6 +55,18 @@ test('clearing a required value makes settings incomplete and the value stays em
   expect(screen.getByLabelText(/^ISF/)).toHaveValue('')
 })
 
+test('breakdown display is off by default and the choice is saved', async () => {
+  const { unmount } = openSettings()
+  const box = screen.getByLabelText(/Show how the dose was calculated/)
+  expect(box).not.toBeChecked()
+  expect(stored().showBreakdown).toBe(false)
+  await userEvent.click(box)
+  expect(stored().showBreakdown).toBe(true)
+  unmount()
+  render(<App />)
+  expect(screen.getByLabelText(/Show how the dose was calculated/)).toBeChecked()
+})
+
 test('calculate page guides to settings when parameters are not set', async () => {
   saveBlankSettings()
   window.history.pushState(null, '', '/')

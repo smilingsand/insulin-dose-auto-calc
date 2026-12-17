@@ -38,6 +38,8 @@
   "settings.targetBg": "目标血糖",
   "settings.doseMin": "剂量下限（可选）",
   "settings.doseMax": "剂量上限（可选）",
+  "settings.resultTitle": "结果显示",
+  "settings.showBreakdown": "显示算式拆解（计算步骤）",
   "settings.nutrientsTitle": "已选食品显示的营养信息",
   "settings.nutrientsNote": "仅用于显示，不参与剂量计算。一项都不选则不显示营养信息。",
   "settings.clear": "恢复初始设置",

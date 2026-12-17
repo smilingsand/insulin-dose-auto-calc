@@ -95,6 +95,19 @@ export default function SettingsPage() {
       </section>
 
       <section>
+        <h2 className={sectionTitle}>{t('settings.resultTitle')}</h2>
+        <label className="flex min-h-11 items-center gap-3 rounded-lg border border-gray-300 px-3 text-base">
+          <input
+            type="checkbox"
+            checked={settings.showBreakdown}
+            onChange={(e) => updateSettings({ showBreakdown: e.target.checked })}
+            className="h-5 w-5 accent-blue-700"
+          />
+          {t('settings.showBreakdown')}
+        </label>
+      </section>
+
+      <section>
         {confirming ? (
           <div role="alertdialog" aria-label={t('settings.clear')} className="rounded-lg border border-red-300 bg-red-50 p-4">
             <p className="mb-3 text-base text-red-900">{t('settings.clearConfirm')}</p>

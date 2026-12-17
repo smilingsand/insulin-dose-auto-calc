@@ -38,6 +38,8 @@
   "settings.targetBg": "Target blood glucose",
   "settings.doseMin": "Dose lower limit (optional)",
   "settings.doseMax": "Dose upper limit (optional)",
+  "settings.resultTitle": "Result",
+  "settings.showBreakdown": "Show how the dose was calculated (step-by-step)",
   "settings.nutrientsTitle": "Nutrition shown for the selected food",
   "settings.nutrientsNote": "Display only; never used in the dose calculation. Select none to hide nutrition information.",
   "settings.clear": "Restore initial settings",

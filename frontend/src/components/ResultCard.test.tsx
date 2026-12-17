@@ -18,8 +18,28 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-test('breakdown: carb 1 decimal, parts 2 decimals, total truncated', () => {
+test('breakdown is hidden by default; the dose and disclaimer are always shown', () => {
   render(<ResultCard request={request} response={response} icrMode="strong" />)
+  const card = screen.getByTestId('result')
+  expect(within(card).getByTestId('dose')).toHaveTextContent('5U')
+  expect(card).not.toHaveTextContent('How it was calculated')
+  expect(card).not.toHaveTextContent('÷')
+  expect(card).toHaveTextContent('does not replace your doctor')
+})
+
+test('rounded-down hint sits next to the dose number, not in the warning list', () => {
+  render(<ResultCard request={request} response={{ ...response, raw_dose: 5.9, warnings: ['DOSE_ROUNDED_DOWN', 'DOSE_BELOW_MIN'] }} icrMode="strong" />)
+  const card = screen.getByTestId('result')
+  const note = within(card).getByTestId('dose-note')
+  expect(note).toHaveTextContent('Before rounding the dose was 5.9 U. It has been rounded down to 5 U')
+  expect(note.parentElement).toContainElement(within(card).getByTestId('dose')) // 同一行
+  const items = within(within(card).getByRole('list', { name: 'Warnings' })).getAllByRole('listitem')
+  expect(items).toHaveLength(1) // 只剩下限警告
+  expect(items[0]).toHaveTextContent('below your lower limit')
+})
+
+test('breakdown: carb 1 decimal, parts 2 decimals, total truncated', () => {
+  render(<ResultCard request={request} response={response} icrMode="strong" showBreakdown />)
   const card = screen.getByTestId('result')
   expect(card).toHaveTextContent('150 g × 28.1 g ÷ 100 = ≈42.2 g')
   expect(card).toHaveTextContent('≈42.2 g ÷ 10 g/U = ≈4.22 U')
@@ -34,6 +54,7 @@ test('raw dose is truncated, never rounded up to the next integer', () => {
       request={request}
       response={{ ...response, meal_part: 4.996, raw_dose: 5.996, warnings: ['DOSE_ROUNDED_DOWN'] }}
       icrMode="strong"
+      showBreakdown
     />,
   )
   const card = screen.getByTestId('result')
@@ -61,7 +82,7 @@ test('clamped to zero, below minimum, sugar alcohol and unknown codes', () => {
 
 test('Chinese text: disclaimer and rounded-down hint', async () => {
   await i18n.changeLanguage('zh')
-  render(<ResultCard request={request} response={{ ...response, raw_dose: 5.9, warnings: ['DOSE_ROUNDED_DOWN'] }} icrMode="strong" />)
+  render(<ResultCard request={request} response={{ ...response, raw_dose: 5.9, warnings: ['DOSE_ROUNDED_DOWN'] }} icrMode="strong" showBreakdown />)
   const card = screen.getByTestId('result')
   expect(card).toHaveTextContent('仅为辅助计算，不替代医嘱。')
   expect(card).toHaveTextContent('取整前为 5.9 U，已按规则向下取整为 5 U。')

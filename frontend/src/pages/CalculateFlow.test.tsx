@@ -44,7 +44,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 test('case #1: full flow sends the right request and shows dose, breakdown and disclaimer', async () => {
-  saveSettings()
+  saveSettings({ showBreakdown: true })
   const fetchMock = mockCalculate(resp({}))
   render(<App />)
   await fillMeal('100', '60', '8.0')
@@ -68,7 +68,7 @@ test('case #1: full flow sends the right request and shows dose, breakdown and d
 })
 
 test('weak mode sends ICR(weak)', async () => {
-  saveSettings()
+  saveSettings({ showBreakdown: true })
   const fetchMock = mockCalculate(resp({ meal_part: 4, raw_dose: 5, dose: 5 }))
   render(<App />)
   await fillMeal('100', '60', '8')
@@ -103,7 +103,9 @@ test('case #9: rounded-down hint shows the truncated raw value', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
   const result = await screen.findByTestId('result')
   expect(within(result).getByTestId('dose')).toHaveTextContent('5U')
-  expect(result).toHaveTextContent('Before rounding the dose was 5.9 U. It has been rounded down to 5 U')
+  expect(within(result).getByTestId('dose-note')).toHaveTextContent('Before rounding the dose was 5.9 U. It has been rounded down to 5 U')
+  expect(result).not.toHaveTextContent('How it was calculated') // 设置里默认不显示算式拆解
+  expect(result).toHaveTextContent('does not replace your doctor')
 })
 
 test('blood glucose below 4.0 blocks calculation with a red alert; 4.0 is allowed', async () => {
