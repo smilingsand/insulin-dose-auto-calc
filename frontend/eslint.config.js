@@ -19,7 +19,19 @@ export default tseslint.config(
     files: ['src/**/*.tsx'],
     ignores: ['src/**/*.test.tsx'],
     rules: {
-      'i18next/no-literal-string': ['error', { mode: 'jsx-only' }],
+      'i18next/no-literal-string': [
+        'error',
+        {
+          mode: 'jsx-only',
+          // 自定义 exclude 会替换插件默认值，所以默认项要一并列出
+          'jsx-attributes': {
+            exclude: ['className', 'styleName', 'style', 'type', 'key', 'id', 'width', 'height', 'd', 'rangeKey', 'datasetId'],
+          },
+          callees: {
+            exclude: ['i18n(ext)?', 't', 'require', 'addEventListener', 'removeEventListener', 'postMessage', 'getElementById', 'dispatch', 'commit', 'includes', 'indexOf', 'endsWith', 'startsWith', 'navigate'],
+          },
+        },
+      ],
     },
   },
 )

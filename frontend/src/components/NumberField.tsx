@@ -1,0 +1,64 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { RANGES, type RangeKey } from '../params'
+import { parseNumber, type SettingsErrorCode } from '../state/settings'
+
+interface Props {
+  label: string
+  unit: string
+  value: number | null
+  onChange: (value: number | null) => void
+  rangeKey: RangeKey
+  required?: boolean
+  error?: SettingsErrorCode
+}
+
+// 允许范围提示文字（范围来自 params.json）
+export function RangeHint({ rangeKey }: { rangeKey: RangeKey }) {
+  const { t } = useTranslation()
+  const { min, min_inclusive, max } = RANGES[rangeKey]
+  return <>{t(min_inclusive ? 'common.rangeInclusive' : 'common.rangeExclusive', { min, max })}</>
+}
+
+// 文字输入 + 本地草稿（允许输入过程中出现 "5."）；输入合法数字时回调数字，否则回调 null
+export default function NumberField({ label, unit, value, onChange, rangeKey, required, error }: Props) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [draft, setDraft] = useState(value === null ? '' : String(value))
+  const [touched, setTouched] = useState(false)
+
+  const parsed = parseNumber(draft)
+  const invalidText = draft.trim() !== '' && parsed === null
+  // 必填项在失焦后才提示"必填"，避免一进页面就满屏红字
+  const code: string | null = invalidText ? 'INVALID_NUMBER' : error && (error !== 'REQUIRED' || touched) ? error : null
+
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-base font-medium text-gray-800">
+        {label}
+        {required && <span className="text-red-600"> *</span>}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={draft}
+          aria-invalid={code !== null}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            onChange(parseNumber(e.target.value))
+          }}
+          onBlur={() => setTouched(true)}
+          className={`min-h-11 w-full rounded-lg border px-3 text-base ${code ? 'border-red-500' : 'border-gray-300'}`}
+        />
+        <span className="w-24 shrink-0 text-base text-gray-600">{unit}</span>
+      </div>
+      <p className={`mt-1 text-sm ${code ? 'text-red-600' : 'text-gray-500'}`}>
+        {code ? `${t(`error.${code}`)} ` : ''}
+        <RangeHint rangeKey={rangeKey} />
+      </p>
+    </div>
+  )
+}

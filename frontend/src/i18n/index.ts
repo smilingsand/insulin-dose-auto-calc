@@ -13,7 +13,12 @@ export function isLanguage(value: unknown): value is Language {
   return value === 'en' || value === 'zh'
 }
 
-// 优先用已保存的设置；没有则按浏览器语言（中文系 → zh，其余 → en）
+// 浏览器语言：中文系 → zh，其余 → en
+export function browserLanguage(): Language {
+  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+}
+
+// 优先用已保存的设置；没有则按浏览器语言
 export function detectLanguage(): Language {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
@@ -25,9 +30,7 @@ export function detectLanguage(): Language {
   } catch {
     // 存储不可用或数据损坏：回退到浏览器语言
   }
-  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('zh')
-    ? 'zh'
-    : 'en'
+  return browserLanguage()
 }
 
 void i18n.use(initReactI18next).init({
