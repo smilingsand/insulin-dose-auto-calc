@@ -1,0 +1,42 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+
+# Node / Next.js generated files
+node_modules/
+.next/
+out/
+.npm-cache/
+.npm-cache*/
+.vercel/
+.playwright-cli/
+*.tsbuildinfo
+.next-dev.*.log
+
+# bak files
+*.bak
+
+# database
+
+
+# tools
+tools/
+
+# temp files
+temp/
+
+# docs
+docs/
+
+# agent tool related
+.codex/
+codex/
+.claude/
+claude/
+task_plan.md
+findings.md
+progress.md
+
+# Persistent project-control records are intentionally versioned after migration.
+!proj-info/
+!proj-info/**/*.md
