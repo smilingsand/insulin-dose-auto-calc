@@ -63,5 +63,19 @@
   "error.UNKNOWN_ERROR": "出错了，请重试。",
   "error.INVALID_REQUEST": "请求无效。",
   "error.DATASET_NOT_FOUND": "找不到所选食品表。",
-  "error.FOOD_NOT_FOUND": "找不到所选食品。"
+  "error.FOOD_NOT_FOUND": "找不到所选食品。",
+  "unit.g": "g",
+  "error.MUST_BE_POSITIVE": "必须大于 0。",
+  "food.label.modeTitle": "标签上的碳水怎么标注？",
+  "food.label.mode.per100g": "每 100 g",
+  "food.label.mode.perServing": "每份",
+  "food.label.carbPer100g": "每 100 g 碳水化合物",
+  "food.label.servingWeight": "每份重量",
+  "food.label.servingCarb": "每份碳水化合物",
+  "food.label.converted": "= 每 100 g 含碳水 {{value}} g",
+  "food.label.convertedOutOfRange": "每份碳水不能大于每份重量，请核对标签。",
+  "food.label.fromServing": "标签数据：每份 {{weight}} g 含碳水 {{carb}} g",
+  "food.label.name": "食品名称（可选）",
+  "food.label.namePlaceholder": "仅用于显示",
+  "food.label.use": "使用此食品"
 }

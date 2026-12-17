@@ -63,5 +63,19 @@
   "error.UNKNOWN_ERROR": "Something went wrong. Please try again.",
   "error.INVALID_REQUEST": "The request was invalid.",
   "error.DATASET_NOT_FOUND": "The selected food table was not found.",
-  "error.FOOD_NOT_FOUND": "The selected food was not found."
+  "error.FOOD_NOT_FOUND": "The selected food was not found.",
+  "unit.g": "g",
+  "error.MUST_BE_POSITIVE": "Must be greater than 0.",
+  "food.label.modeTitle": "How is carbohydrate shown on the label?",
+  "food.label.mode.per100g": "Per 100 g",
+  "food.label.mode.perServing": "Per serving",
+  "food.label.carbPer100g": "Carbohydrate per 100 g",
+  "food.label.servingWeight": "Serving size",
+  "food.label.servingCarb": "Carbohydrate per serving",
+  "food.label.converted": "= {{value}} g carbohydrate per 100 g",
+  "food.label.convertedOutOfRange": "Carbohydrate per serving cannot be more than the serving size. Check the label.",
+  "food.label.fromServing": "From the label: {{carb}} g carbohydrate per {{weight}} g serving",
+  "food.label.name": "Food name (optional)",
+  "food.label.namePlaceholder": "Shown on the result only",
+  "food.label.use": "Use this food"
 }

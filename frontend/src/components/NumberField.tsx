@@ -1,16 +1,17 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RANGES, type RangeKey } from '../params'
-import { parseNumber, type SettingsErrorCode } from '../state/settings'
+import { parseNumber } from '../state/settings'
 
 interface Props {
   label: string
   unit: string
   value: number | null
   onChange: (value: number | null) => void
-  rangeKey: RangeKey
+  rangeKey?: RangeKey // 没有 params.json 范围的字段（如每份重量）不显示范围提示
   required?: boolean
-  error?: SettingsErrorCode
+  error?: string // 错误码，显示为 error.<CODE>
+  hint?: string // 额外的说明文字（已翻译）
 }
 
 // 允许范围提示文字（范围来自 params.json）
@@ -21,7 +22,7 @@ export function RangeHint({ rangeKey }: { rangeKey: RangeKey }) {
 }
 
 // 文字输入 + 本地草稿（允许输入过程中出现 "5."）；输入合法数字时回调数字，否则回调 null
-export default function NumberField({ label, unit, value, onChange, rangeKey, required, error }: Props) {
+export default function NumberField({ label, unit, value, onChange, rangeKey, required, error, hint }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const [draft, setDraft] = useState(value === null ? '' : String(value))
@@ -55,10 +56,13 @@ export default function NumberField({ label, unit, value, onChange, rangeKey, re
         />
         <span className="w-24 shrink-0 text-base text-gray-600">{unit}</span>
       </div>
-      <p className={`mt-1 text-sm ${code ? 'text-red-600' : 'text-gray-500'}`}>
-        {code ? `${t(`error.${code}`)} ` : ''}
-        <RangeHint rangeKey={rangeKey} />
-      </p>
+      {(code || rangeKey || hint) && (
+        <p className={`mt-1 text-sm ${code ? 'text-red-600' : 'text-gray-500'}`}>
+          {code ? `${t(`error.${code}`)} ` : ''}
+          {hint ? `${hint} ` : ''}
+          {rangeKey && <RangeHint rangeKey={rangeKey} />}
+        </p>
+      )}
     </div>
   )
 }

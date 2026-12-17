@@ -40,7 +40,14 @@ export type MealItem =
       nutrients: Nutrients
       weightG: number | null
     }
-  | { source: 'label'; name?: string; carbPer100g: number; weightG: number | null }
+  | {
+      source: 'label'
+      name?: string
+      carbPer100g: number
+      // 按"每份"填写时保留原始数值，只用于展示（让用户核对换算）；计算只用 carbPer100g
+      perServing?: { weightG: number; carbG: number }
+      weightG: number | null
+    }
 
 export function mealItemFromHit(dataset: string, hit: FoodHit): MealItem {
   return {

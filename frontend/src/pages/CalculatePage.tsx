@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import FoodSearch from '../components/FoodSearch'
+import LabelInput from '../components/LabelInput'
 import SelectedFoodCard from '../components/SelectedFoodCard'
 import { useSettings } from '../state/SettingsContext'
 import type { Meal } from '../state/useMeal'
@@ -13,7 +14,7 @@ interface Props {
 
 type Tab = 'search' | 'label' | 'photo'
 
-// 计算页骨架（T10）：设置引导 + 食品标签页（Search 可用；Label 在 T11，Photo 在 T13 启用）+ 已选食品卡片。
+// 计算页：设置引导 + 食品标签页（Search、Label 可用；Photo 在 T13 做占位）+ 已选食品卡片。
 // 重量、血糖、强/弱、计算按钮和结果卡片在 T12。
 export default function CalculatePage({ meal, onGoSettings }: Props) {
   const { t } = useTranslation()
@@ -23,7 +24,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
 
   const tabs: { id: Tab; enabled: boolean }[] = [
     { id: 'search', enabled: true },
-    { id: 'label', enabled: false },
+    { id: 'label', enabled: true },
     { id: 'photo', enabled: false },
   ]
 
@@ -62,13 +63,13 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
 
       {item ? (
         <SelectedFoodCard item={item} onClear={meal.clearItems} />
+      ) : tab === 'search' ? (
+        <FoodSearch
+          datasetId={settings.datasetId}
+          onSelect={(hit) => meal.selectItem(mealItemFromHit(settings.datasetId, hit))}
+        />
       ) : (
-        tab === 'search' && (
-          <FoodSearch
-            datasetId={settings.datasetId}
-            onSelect={(hit) => meal.selectItem(mealItemFromHit(settings.datasetId, hit))}
-          />
-        )
+        tab === 'label' && <LabelInput onSubmit={meal.selectItem} />
       )}
     </div>
   )

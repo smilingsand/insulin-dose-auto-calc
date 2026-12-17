@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { Language } from '../i18n'
 import { displayFoodName } from '../lib/foodName'
+import { formatNumber } from '../lib/format'
 import type { MealItem } from '../types/food'
 
 interface Props {
@@ -23,7 +24,15 @@ export default function SelectedFoodCard({ item, onClear }: Props) {
         <div className="min-w-0">
           <p className="text-base font-semibold text-gray-900">{name.primary}</p>
           {name.secondary && <p className="text-sm text-gray-600">{name.secondary}</p>}
-          <p className="mt-1 text-base text-gray-800">{t('food.carbPer100g', { value: item.carbPer100g })}</p>
+          <p className="mt-1 text-base text-gray-800">{t('food.carbPer100g', { value: formatNumber(item.carbPer100g) })}</p>
+          {item.source === 'label' && item.perServing && (
+            <p className="text-sm text-gray-600">
+              {t('food.label.fromServing', {
+                carb: formatNumber(item.perServing.carbG),
+                weight: formatNumber(item.perServing.weightG),
+              })}
+            </p>
+          )}
         </div>
         <button
           type="button"
