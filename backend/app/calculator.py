@@ -21,8 +21,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal, localcontext
 
 Number = Decimal | int | float | str
 
-QUANT = Decimal("0.000001")
-ROUNDED_DOWN_THRESHOLD = Decimal("0.5")
+QUANT = Decimal("0.000001")  # 防浮点误差的量化精度（实现细节，不是可调阈值）
 
 DOSE_CLAMPED_TO_ZERO = "DOSE_CLAMPED_TO_ZERO"
 DOSE_ABOVE_MAX = "DOSE_ABOVE_MAX"
@@ -81,7 +80,12 @@ def calculate_dose(
     target_bg: Number,
     dose_min: Number | None = None,
     dose_max: Number | None = None,
+    *,
+    rounded_down_hint: Number,
 ) -> DoseResult:
+    """``rounded_down_hint`` 来自 params.json 的 dose.rounded_down_hint（由调用方传入，
+    本模块不读文件）。它只决定是否给出 DOSE_ROUNDED_DOWN 提示，不影响剂量。"""
+    hint = to_decimal(rounded_down_hint, "rounded_down_hint")
     carb = to_decimal(total_carb_g, "total_carb_g")
     bg = to_decimal(bg_mmol, "bg_mmol")
     icr_d = to_decimal(icr, "icr")
@@ -105,7 +109,7 @@ def calculate_dose(
     else:
         floored = raw.to_integral_value(rounding=ROUND_FLOOR)
         dose = int(floored)
-        if raw - floored >= ROUNDED_DOWN_THRESHOLD:
+        if raw - floored >= hint:
             warnings.append(DOSE_ROUNDED_DOWN)
 
     if dose_max is not None and dose > to_decimal(dose_max, "dose_max"):

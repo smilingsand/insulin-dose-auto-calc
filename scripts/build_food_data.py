@@ -8,7 +8,8 @@ Rules (ARCHITECTURE 3.2-3.4, PRD 5):
   missing or not numeric are dropped and counted; missing is never treated as 0.
 - Values: unit suffix stripped; "Tr" -> 0; "—"/empty -> null.
 - ausnut2023: carb = "Available carbohydrate, without sugar alcohols (g)";
-  ``sugar_alcohol_flag`` when (with - without) >= SUGAR_ALCOHOL_THRESHOLD_G.
+  ``sugar_alcohol_flag`` when (with - without) >= SUGAR_ALCOHOL_THRESHOLD_G
+  (read from params.json: data_pipeline.sugar_alcohol_min_diff_g).
 - cn_food: carb = 碳水化合物 − 总膳食纤维 (no deduction when fibre is null),
   floored at 0; aliases come from "[...]" in 食物名称 (the 别名或俗名 column is
   mostly "商品名：…" and is not used).
@@ -41,7 +42,17 @@ RAW_DIR = ROOT / "data" / "raw"
 TRANSLATIONS_DIR = ROOT / "data" / "translations"
 OUT_DIR = ROOT / "data" / "processed"
 
-SUGAR_ALCOHOL_THRESHOLD_G = Decimal("1.0")
+PARAMS_FILE = ROOT / "params.json"
+
+
+def _load_sugar_alcohol_threshold(path: Path = PARAMS_FILE) -> Decimal:
+    """阈值来自根目录 params.json 的 data_pipeline.sugar_alcohol_min_diff_g。"""
+    with path.open(encoding="utf-8") as f:
+        params = json.load(f, parse_float=Decimal)
+    return Decimal(str(params["data_pipeline"]["sugar_alcohol_min_diff_g"]))
+
+
+SUGAR_ALCOHOL_THRESHOLD_G = _load_sugar_alcohol_threshold()
 
 AUSNUT_FILE = "ausnut2023_nutrient_profiles.xlsx"
 AUSNUT_SHEET = "Food nutrient profiles"

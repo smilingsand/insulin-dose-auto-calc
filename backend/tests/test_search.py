@@ -2,11 +2,15 @@ import pytest
 
 from backend.app import config
 from backend.app.data_loader import FoodDataset, FoodItem, load_dataset
+from backend.app.params import PARAMS
 from backend.app.search import (
+    ALIAS_PENALTY,
     DEFAULT_LIMIT,
     FUZZY_MAX,
+    FUZZY_SCORE_CAP,
     FUZZY_SCORE_CUTOFF,
     MAX_LIMIT,
+    SCORE_CONTAINS,
     TOO_MANY_MATCHES,
     SearchIndex,
     has_chinese,
@@ -122,7 +126,7 @@ def test_chinese_fuzzy_supplements_substring():
     idx = _index(_item("a", zh="西红柿炒鸡蛋"), _item("b", zh="西红柿炒鸡蛋汤"))
     hits = idx.search("西红柿炒鸡旦")  # 错别字，没有子串命中
     assert {h.item.id for h in hits} == {"a", "b"}
-    assert all(h.score < 80 and h.match == "fuzzy" for h in hits)
+    assert all(h.score <= FUZZY_SCORE_CAP and h.match == "fuzzy" for h in hits)
 
 
 def test_english_substring_ranks_above_fuzzy():
@@ -146,7 +150,7 @@ def test_alias_ranks_below_main_name_on_equal_match():
 
 
 def test_limit_default_and_custom(au_index):
-    assert DEFAULT_LIMIT == MAX_LIMIT == 200
+    assert DEFAULT_LIMIT == MAX_LIMIT
     assert len(au_index.search("rice", limit=3)) == 3
 
 
@@ -167,7 +171,15 @@ def test_empty_query_returns_nothing(au_index):
 def test_unrelated_query_filtered_by_cutoff():
     idx = _index(_item("a", en="Banana, raw"))
     assert idx.search("zzzzqqqq") == []
-    assert FUZZY_SCORE_CUTOFF == 60
+    assert FUZZY_SCORE_CUTOFF == PARAMS.search.fuzzy_score_cutoff
+
+
+def test_search_constants_come_from_params():
+    assert (MAX_LIMIT, TOO_MANY_MATCHES, FUZZY_MAX) == (
+        PARAMS.search.max_results, PARAMS.search.too_many_matches, PARAMS.search.fuzzy_max,
+    )
+    # 模糊分数封顶必须低于最低的子串分数（包含 + 别名）
+    assert FUZZY_SCORE_CAP < SCORE_CONTAINS - ALIAS_PENALTY
 
 
 def test_items_without_names_are_skipped():
@@ -193,7 +205,6 @@ def test_results_sorted_by_score_desc(au_index):
 def test_search_with_count_threshold_boundary():
     at = _index(*[_item(f"x{i}", en=f"Rice {i}") for i in range(TOO_MANY_MATCHES)])
     over = _index(*[_item(f"x{i}", en=f"Rice {i}") for i in range(TOO_MANY_MATCHES + 1)])
-    assert TOO_MANY_MATCHES == 50
-    assert at.search_with_count("rice", 5)[1] == 50
+    assert at.search_with_count("rice", 5)[1] == TOO_MANY_MATCHES
     hits, count = over.search_with_count("rice", 5)
-    assert (len(hits), count) == (5, 51)
+    assert (len(hits), count) == (5, TOO_MANY_MATCHES + 1)

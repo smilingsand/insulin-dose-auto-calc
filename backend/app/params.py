@@ -1,0 +1,95 @@
+"""读取根目录 params.json（应用阈值的唯一来源）。
+
+- 数值按 Decimal 解析，避免 33.3、4.0 这类边界在比较时受浮点误差影响。
+- 以 "_" 开头的键是说明文字，忽略；其他未知键或缺键直接报错（启动失败），
+  防止拼错的参数被悄悄忽略。
+"""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+PARAMS_FILE = Path(__file__).resolve().parents[2] / "params.json"
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_comments(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if not str(k).startswith("_")}
+        return data
+
+
+class Range(_Section):
+    min: Decimal
+    min_inclusive: bool
+    max: Decimal  # 含等号
+
+    @model_validator(mode="after")
+    def _check(self) -> Range:
+        if self.min > self.max:
+            raise ValueError("min must be <= max")
+        return self
+
+    def contains(self, value: Decimal) -> bool:
+        above_min = value >= self.min if self.min_inclusive else value > self.min
+        return above_min and value <= self.max
+
+
+class InputRanges(_Section):
+    weight_g: Range
+    carb_per_100g: Range
+    bg_mmol: Range
+    icr: Range
+    isf: Range
+    target_bg: Range
+    dose_limit: Range
+
+
+class Safety(_Section):
+    bg_hypo_below: Decimal
+
+
+class Dose(_Section):
+    rounded_down_hint: Decimal = Field(gt=0, lt=1)
+
+
+class Meal(_Section):
+    max_items: int = Field(ge=1)
+
+
+class Search(_Section):
+    max_results: int = Field(ge=1)
+    too_many_matches: int = Field(ge=1)
+    fuzzy_score_cutoff: int = Field(ge=0, le=100)
+    fuzzy_max: int = Field(ge=0)
+
+
+class DataPipeline(_Section):
+    sugar_alcohol_min_diff_g: Decimal = Field(gt=0)
+
+
+class Params(_Section):
+    version: int
+    input_ranges: InputRanges
+    safety: Safety
+    dose: Dose
+    meal: Meal
+    search: Search
+    data_pipeline: DataPipeline
+
+
+def load_params(path: Path = PARAMS_FILE) -> Params:
+    with path.open(encoding="utf-8") as f:
+        return Params.model_validate(json.load(f, parse_float=Decimal))
+
+
+PARAMS = load_params()

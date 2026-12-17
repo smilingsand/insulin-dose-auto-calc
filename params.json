@@ -1,0 +1,43 @@
+{
+  "_comment": "应用参数（阈值）。程序从这里读取，不得在代码里写死。改动后：后端重启生效；前端重新构建生效；data_pipeline 需重跑 scripts/build_food_data.py。各项说明见 proj-info/ARCHITECTURE.md 第 8 节。所有参数都只能在本文件修改，用户在设置页不可改。",
+  "version": 1,
+
+  "input_ranges": {
+    "_comment": "PRD 2.4 输入合法范围，超出返回 VALUE_OUT_OF_RANGE。max 一律含等号；min_inclusive=false 表示必须大于 min。前端设置页和计算页用同一份范围校验。",
+    "weight_g":      { "min": 1,   "min_inclusive": true,  "max": 3000 },
+    "carb_per_100g": { "min": 0,   "min_inclusive": true,  "max": 100 },
+    "bg_mmol":       { "min": 1.0, "min_inclusive": true,  "max": 33.3 },
+    "icr":           { "min": 0,   "min_inclusive": false, "max": 100 },
+    "isf":           { "min": 0,   "min_inclusive": false, "max": 20 },
+    "target_bg":     { "min": 3.0, "min_inclusive": true,  "max": 15.0 },
+    "dose_limit":    { "min": 0,   "min_inclusive": true,  "max": 100 }
+  },
+
+  "safety": {
+    "_comment": "PRD 2.5：血糖 < bg_hypo_below 时拒绝计算（BG_HYPO），等于该值时正常计算。",
+    "bg_hypo_below": 4.0
+  },
+
+  "dose": {
+    "_comment": "PRD 2.2：取整前合计的小数部分 >= rounded_down_hint 时给出 DOSE_ROUNDED_DOWN 提示。只是提示，不改变剂量和取整方式。",
+    "rounded_down_hint": 0.5
+  },
+
+  "meal": {
+    "_comment": "一次计算允许的食品项数。Phase 1 为 1，超过返回 MULTI_ITEM_NOT_SUPPORTED；Phase 2 放开。",
+    "max_items": 1
+  },
+
+  "search": {
+    "_comment": "食品搜索（ARCHITECTURE 4.2）。max_results 同时是默认条数；子串命中 > too_many_matches 时提示用户输入更多内容；模糊补充用 WRatio，分数 >= fuzzy_score_cutoff 才保留，最多 fuzzy_max 条。",
+    "max_results": 200,
+    "too_many_matches": 50,
+    "fuzzy_score_cutoff": 60,
+    "fuzzy_max": 10
+  },
+
+  "data_pipeline": {
+    "_comment": "只被 scripts/build_food_data.py 使用：AUSNUT 含糖醇碳水 − 不含糖醇碳水 >= 该值（g/100g）时标记 sugar_alcohol_flag。",
+    "sugar_alcohol_min_diff_g": 1.0
+  }
+}

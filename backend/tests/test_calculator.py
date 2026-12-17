@@ -5,6 +5,7 @@ The parameters here are test data only and must never become app defaults.
 
 import json
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -14,9 +15,13 @@ from backend.app.calculator import (
     DOSE_BELOW_MIN,
     DOSE_CLAMPED_TO_ZERO,
     DOSE_ROUNDED_DOWN,
-    calculate_dose,
     carbs_from_weight,
 )
+from backend.app.calculator import calculate_dose as _calculate_dose
+from backend.app.params import PARAMS
+
+# 用 params.json 中的取整提示阈值（当前 0.5，4.4 的用例按此设计）
+calculate_dose = partial(_calculate_dose, rounded_down_hint=PARAMS.dose.rounded_down_hint)
 
 ICR_STRONG = 10
 ICR_WEAK = 15
@@ -194,3 +199,16 @@ def test_doctor_tables_reproduced():
         if got != expected:
             mismatches.append((name, bg, carb, expected, got))
     assert mismatches == []
+
+
+def test_rounded_down_hint_comes_from_caller():
+    # 阈值只影响提示，不影响剂量
+    a = _calculate_dose(54.9, 6.0, 10, 2, 6.0, rounded_down_hint="0.4")
+    b = _calculate_dose(54.9, 6.0, 10, 2, 6.0, rounded_down_hint="0.5")
+    assert (a.dose, a.warnings) == (5, [DOSE_ROUNDED_DOWN])
+    assert (b.dose, b.warnings) == (5, [])
+
+
+def test_rounded_down_hint_is_required():
+    with pytest.raises(TypeError):
+        _calculate_dose(60, 8.0, 10, 2, 6.0)

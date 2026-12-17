@@ -20,21 +20,24 @@ from typing import Literal
 from rapidfuzz import fuzz, process
 
 from backend.app.data_loader import FoodDataset, FoodItem
+from backend.app.params import PARAMS
 
-MAX_LIMIT = 200  # 足够列出所有子串命中（如 AUSNUT 中文名含"米"的 158 条）
+# 可调阈值全部来自 params.json 的 search 段
+MAX_LIMIT = PARAMS.search.max_results
 DEFAULT_LIMIT = MAX_LIMIT
+TOO_MANY_MATCHES = PARAMS.search.too_many_matches
+FUZZY_SCORE_CUTOFF = PARAMS.search.fuzzy_score_cutoff
+FUZZY_MAX = PARAMS.search.fuzzy_max
 
-TOO_MANY_MATCHES = 50  # 子串命中超过这个数时提示用户输入更多内容
 SEARCH_TOO_MANY_RESULTS = "SEARCH_TOO_MANY_RESULTS"
 
-FUZZY_SCORE_CUTOFF = 60  # 模糊补充的 WRatio 阈值（中英文共用），可调
-FUZZY_MAX = 10  # 模糊补充最多条数，避免候选列表被相似项淹没
-FUZZY_SCORE_CAP = 79  # 模糊分数封顶，保证排在子串命中之后
-
+# 排序分档（算法本身的结构，不是可调阈值）：完全相等 > 前缀 > 包含，别名略低
 SCORE_EXACT = 100
 SCORE_PREFIX = 95
 SCORE_CONTAINS = 90
-ALIAS_PENALTY = 5  # 别名命中比主名称命中略低（仍高于任何模糊结果）
+ALIAS_PENALTY = 5
+# 模糊分数封顶在最低子串分数之下，保证模糊结果永远排在子串命中之后
+FUZZY_SCORE_CAP = SCORE_CONTAINS - ALIAS_PENALTY - 1
 
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
 

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from backend.app.calculator import calculate_dose, carbs_from_weight
 from backend.app.deps import get_dataset, get_food
 from backend.app.models import CalculatedItem, CalculateRequest, CalculateResponse, DatabaseItem
+from backend.app.params import PARAMS
 from backend.app.validation import validate_calculate_request
 
 router = APIRouter()
@@ -47,6 +48,7 @@ def calculate(request: Request, req: CalculateRequest) -> CalculateResponse:
         target_bg=req.target_bg,
         dose_min=req.dose_min,
         dose_max=req.dose_max,
+        rounded_down_hint=PARAMS.dose.rounded_down_hint,
     )
     return CalculateResponse(
         items=items,
