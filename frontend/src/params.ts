@@ -22,3 +22,4 @@ export function inRange(key: RangeKey, value: number): boolean {
   if (!Number.isFinite(value)) return false
   return (min_inclusive ? value >= min : value > min) && value <= max
 }
+export const SEARCH_DEBOUNCE_MS: number = raw.search.debounce_ms

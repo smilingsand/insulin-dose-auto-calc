@@ -29,11 +29,12 @@
   },
 
   "search": {
-    "_comment": "食品搜索（ARCHITECTURE 4.2）。max_results 同时是默认条数；子串命中 > too_many_matches 时提示用户输入更多内容；模糊补充用 WRatio，分数 >= fuzzy_score_cutoff 才保留，最多 fuzzy_max 条。",
+    "_comment": "食品搜索（ARCHITECTURE 4.2）。max_results 同时是默认条数；子串命中 > too_many_matches 时提示用户输入更多内容；模糊补充用 WRatio，分数 >= fuzzy_score_cutoff 才保留，最多 fuzzy_max 条；debounce_ms 是前端输入后等待多久才发起搜索（PRD 3.2）。",
     "max_results": 200,
     "too_many_matches": 50,
     "fuzzy_score_cutoff": 60,
-    "fuzzy_max": 10
+    "fuzzy_max": 10,
+    "debounce_ms": 300
   },
 
   "data_pipeline": {

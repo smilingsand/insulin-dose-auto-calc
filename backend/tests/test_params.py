@@ -31,6 +31,7 @@ def test_current_values_match_prd():
     assert (r.icr.min, r.icr.min_inclusive, r.icr.max) == (0, False, 100)
     assert PARAMS.safety.bg_hypo_below == Decimal("4.0")
     assert PARAMS.dose.rounded_down_hint == Decimal("0.5")
+    assert PARAMS.search.debounce_ms == 300  # PRD 3.2：搜索防抖 300ms
 
 
 def test_values_are_decimal():

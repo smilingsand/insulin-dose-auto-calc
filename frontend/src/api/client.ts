@@ -1,11 +1,49 @@
 // 所有后端调用集中在这里
+import type { SearchResponse } from '../types/food'
+
 export interface HealthResponse {
   status: string
   datasets: Record<string, number>
 }
 
-export async function fetchHealth(): Promise<HealthResponse> {
-  const res = await fetch('/api/health')
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.json()
+// 后端只返回错误码（error_code）和出错字段（field），文案由前端映射为 error.<CODE>
+export class ApiError extends Error {
+  readonly errorCode: string
+  readonly field: string | null
+  readonly status: number
+  constructor(errorCode: string, field: string | null, status: number) {
+    super(errorCode)
+    this.errorCode = errorCode
+    this.field = field
+    this.status = status
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new ApiError('NETWORK_ERROR', null, 0)
+  }
+  if (!res.ok) {
+    let body: { error_code?: string; field?: string | null } = {}
+    try {
+      body = await res.json()
+    } catch {
+      // 非 JSON 响应
+    }
+    throw new ApiError(body.error_code ?? 'UNKNOWN_ERROR', body.field ?? null, res.status)
+  }
+  return res.json() as Promise<T>
+}
+
+export function fetchHealth(): Promise<HealthResponse> {
+  return request<HealthResponse>('/api/health')
+}
+
+export function searchFoods(dataset: string, q: string, signal?: AbortSignal): Promise<SearchResponse> {
+  const params = new URLSearchParams({ dataset, q })
+  return request<SearchResponse>(`/api/foods/search?${params}`, { signal })
 }

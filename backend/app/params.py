@@ -71,6 +71,7 @@ class Search(_Section):
     too_many_matches: int = Field(ge=1)
     fuzzy_score_cutoff: int = Field(ge=0, le=100)
     fuzzy_max: int = Field(ge=0)
+    debounce_ms: int = Field(ge=0)  # 只有前端使用，放在这里是为了保持单一来源
 
 
 class DataPipeline(_Section):
