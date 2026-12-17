@@ -1,7 +1,7 @@
 // 营养信息的折算与显示格式（PRD 3.8）。只用于展示，不参与剂量计算。
 import type { NutrientKey } from '../nutrients'
 import type { Nutrients } from '../types/food'
-import { toDecimal } from './decimal'
+import { mulDecimal } from './decimal'
 import { formatNumber } from './format'
 
 // 热量换算常数：1 kcal = 4.184 kJ（物理常数，不是可调阈值）
@@ -28,10 +28,7 @@ const FRACTION_DIGITS: Record<NutrientKey, number> = {
 
 // 每 100 g 的值 → 按重量折算。按十进制精确相乘（2.7 × 150 ÷ 100 = 4.05），不经过浮点乘法。
 export function scaleToWeight(per100g: number, weightG: number): number | null {
-  const a = toDecimal(per100g)
-  const b = toDecimal(weightG)
-  if (!a || !b) return null
-  return Number(`${a.digits * b.digits}e-${a.scale + b.scale + 2}`)
+  return mulDecimal(per100g, weightG, 2)
 }
 
 export interface NutrientCell {

@@ -1,19 +1,16 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../lib/format'
-import { scaleToWeight } from '../lib/nutrition'
 
 interface Props {
-  carbPer100g: number
-  weightG: number | null
+  carbG: number | null // 见 lib/mealCarb.ts：重量 × 每100g碳水 ÷ 100，或 份数 × 每份碳水（十进制精确相乘）
 }
 
-// 按重量算出的碳水（只读，仅用于核对）：重量 × 每100g碳水 ÷ 100，十进制精确相乘，显示 1 位小数（PRD 2.1）。
-// 剂量计算仍由后端用同样的公式完成。重量未填或不合法时显示 "—"。
-export default function CarbOutput({ carbPer100g, weightG }: Props) {
+// 算出的碳水（只读，仅用于核对），显示 1 位小数（PRD 2.1）。剂量计算仍由后端完成。未填时显示 "—"。
+export default function CarbOutput({ carbG }: Props) {
   const { t } = useTranslation()
   const labelId = useId()
-  const carb = weightG === null ? null : scaleToWeight(carbPer100g, weightG)
+  const carb = carbG
   return (
     <div>
       <p id={labelId} className="mb-1 text-base font-medium text-gray-800">

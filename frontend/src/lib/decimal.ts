@@ -21,6 +21,14 @@ export function toDecimal(n: number): Decimal | null {
   return { digits, scale }
 }
 
+// 精确相乘：a × b ÷ 10^divisorPow10，按十进制计算后只转一次 number（避免 2.7×150 这类浮点误差）；输入非法返回 null
+export function mulDecimal(a: number, b: number, divisorPow10 = 0): number | null {
+  const x = toDecimal(a)
+  const y = toDecimal(b)
+  if (!x || !y) return null
+  return Number(`${x.digits * y.digits}e-${x.scale + y.scale + divisorPow10}`)
+}
+
 export type RoundMode = 'halfUp' | 'floor'
 
 // 按十进制值保留最多 maxFractionDigits 位小数（末尾 0 省略）。

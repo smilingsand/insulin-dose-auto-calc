@@ -44,3 +44,21 @@ test('weight belongs to the item; blood glucose and ICR mode survive a food-tabl
   expect(result.current.bg).toBe(8)
   expect(result.current.icrMode).toBe('weak')
 })
+
+test('servings: weight = servings × serving size (exact), carbohydrate = servings × carbohydrate per serving', () => {
+  const { result } = renderHook(() => useMeal('ausnut2023'))
+  act(() =>
+    result.current.selectItem({ source: 'label', carbPer100g: 57, perServing: { weightG: 0.07, carbG: 0.04 }, weightG: null }),
+  )
+  act(() => result.current.setItemServings(0, 3))
+  expect(result.current.items[0]).toMatchObject({ servings: 3, weightG: 0.21 }) // 浮点下 3 × 0.07 = 0.21000000000000002
+  act(() => result.current.setItemServings(0, null))
+  expect(result.current.items[0]).toMatchObject({ servings: null, weightG: null })
+})
+
+test('servings are ignored for items that are not filled in per serving', () => {
+  const { result } = renderHook(() => useMeal('ausnut2023'))
+  act(() => result.current.selectItem({ source: 'label', carbPer100g: 50, weightG: null }))
+  act(() => result.current.setItemServings(0, 2))
+  expect(result.current.items[0]).toEqual({ source: 'label', carbPer100g: 50, weightG: null })
+})

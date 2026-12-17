@@ -46,6 +46,8 @@ export type MealItem =
       carbPer100g: number
       // 按"每份"填写时保留原始数值，只用于展示（让用户核对换算）；计算只用 carbPer100g
       perServing?: { weightG: number; carbG: number }
+      // 按"每份"填写时，用户输入的是份数；重量 weightG = 份数 × 每份重量（由 useMeal 精确算出）
+      servings?: number | null
       weightG: number | null
     }
 

@@ -10,7 +10,9 @@ import PhotoPlaceholder from '../components/PhotoPlaceholder'
 import ResultCard from '../components/ResultCard'
 import SelectedFoodCard from '../components/SelectedFoodCard'
 import { buildCalculateRequest, validateBg, validateWeight } from '../lib/calcRequest'
-import { BG_HYPO_BELOW } from '../params'
+import { formatNumber } from '../lib/format'
+import { itemCarbG } from '../lib/mealCarb'
+import { BG_HYPO_BELOW, RANGES } from '../params'
 import { useSettings } from '../state/SettingsContext'
 import type { Meal } from '../state/useMeal'
 import { mealItemFromHit, type CalculateRequest, type CalculateResponse, type IcrMode } from '../types/food'
@@ -60,6 +62,8 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   ]
 
   const weightError = item ? validateWeight(item.weightG) : null
+  // 标签食品按"每份"填写：输入份数（重量 = 份数 × 每份重量）
+  const byServings = item?.source === 'label' && item.perServing !== undefined
   const bgError = validateBg(meal.bg)
   const request = buildCalculateRequest(meal.items, meal.bg, meal.icrMode, settings, isComplete)
   const requestKey = request ? JSON.stringify({ request, icrMode: meal.icrMode }) : null
@@ -71,7 +75,9 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
     : !item
       ? 'calc.needFood'
       : item.weightG === null
-        ? 'calc.needWeight'
+        ? byServings
+          ? 'calc.needServings'
+          : 'calc.needWeight'
         : meal.bg === null
           ? 'calc.needBg'
           : null
@@ -151,18 +157,39 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         <>
           <SelectedFoodCard item={item} onClear={meal.clearItems} visibleNutrients={settings.visibleNutrients} />
           <div className="grid grid-cols-2 items-start gap-3">
-            <NumberField
-              key={meal.selection}
-              label={t('calc.weight')}
-              unit={t('unit.g')}
-              value={item.weightG}
-              onChange={(v) => meal.setItemWeight(0, v)}
-              rangeKey="weight_g"
-              hint={t('calc.weightHint')}
-              error={weightError ?? undefined}
-              compact
-            />
-            <CarbOutput carbPer100g={item.carbPer100g} weightG={item.weightG} />
+            {byServings ? (
+              <NumberField
+                key={meal.selection}
+                label={t('calc.servings')}
+                unit={t('unit.serving')}
+                value={item.servings ?? null}
+                onChange={(v) => meal.setItemServings(0, v)}
+                hint={
+                  item.weightG === null
+                    ? undefined
+                    : t('calc.servingsWeight', {
+                        weight: formatNumber(item.weightG),
+                        min: RANGES.weight_g.min,
+                        max: RANGES.weight_g.max,
+                      })
+                }
+                error={weightError ?? undefined}
+                compact
+              />
+            ) : (
+              <NumberField
+                key={meal.selection}
+                label={t('calc.weight')}
+                unit={t('unit.g')}
+                value={item.weightG}
+                onChange={(v) => meal.setItemWeight(0, v)}
+                rangeKey="weight_g"
+                hint={t('calc.weightHint')}
+                error={weightError ?? undefined}
+                compact
+              />
+            )}
+            <CarbOutput carbG={itemCarbG(item)} />
           </div>
         </>
       ) : tab === 'search' ? (

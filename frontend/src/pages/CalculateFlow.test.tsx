@@ -219,3 +219,44 @@ test('ICR dropdown lists strong and weak with their values', async () => {
   const select = screen.getByRole('combobox', { name: 'ICR' })
   expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Strong 10', 'Weak 15'])
 })
+
+test('per-serving label: the input is the number of servings (not the weight) and the request carries the derived weight', async () => {
+  saveSettings()
+  const fetchMock = mockCalculate(resp({}))
+  render(<App />)
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  expect(screen.getByText('As shown on the food label')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Per serving' }))
+  await userEvent.type(screen.getByLabelText('Serving size'), '30')
+  await userEvent.type(screen.getByLabelText('Carbohydrate per serving'), '10')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+
+  expect(screen.queryByLabelText('Weight')).not.toBeInTheDocument()
+  const servings = screen.getByLabelText('Servings')
+  expect(screen.getByText('servings')).toBeInTheDocument() // 单位
+  expect(screen.getByText('Enter the number of servings.')).toBeInTheDocument()
+  await userEvent.type(servings, '3')
+  expect(screen.getByText(/Total weight 90 g/)).toBeInTheDocument()
+  expect(screen.getByTestId('carb-computed')).toHaveTextContent('30') // 3 份 × 每份 10 g，不是 ≈29.99…
+
+  await userEvent.type(screen.getByLabelText('Current blood glucose'), '8')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  const item = JSON.parse(fetchMock.mock.calls[0][1].body).items[0]
+  expect(item).toMatchObject({ source: 'label', weight_g: 90 })
+  expect(item.carb_per_100g).toBeCloseTo(100 / 3, 10)
+})
+
+test('per-serving label: total weight outside the allowed range is rejected', async () => {
+  saveSettings()
+  render(<App />)
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Per serving' }))
+  await userEvent.type(screen.getByLabelText('Serving size'), '500')
+  await userEvent.type(screen.getByLabelText('Carbohydrate per serving'), '50')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  await userEvent.type(screen.getByLabelText('Servings'), '7') // 3500 g > 3000 g
+  expect(screen.getByText(/Value out of range/)).toBeInTheDocument()
+  expect(screen.getByText(/Total weight 3500 g \(allowed 1 – 3000 g\)/)).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Current blood glucose'), '8')
+  expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
+})

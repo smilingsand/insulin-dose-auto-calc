@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { mulDecimal } from '../lib/decimal'
 import { MAX_ITEMS } from '../params'
 import type { IcrMode, MealItem } from '../types/food'
 
@@ -34,6 +35,18 @@ export function useMeal(datasetId: string) {
       setState((s) => ({ ...s, items: s.items.map((it, i) => (i === index ? { ...it, weightG } : it)) })),
     [],
   )
+  // 按"每份"填写的标签食品：输入份数，重量 = 份数 × 每份重量（精确相乘）
+  const setItemServings = useCallback(
+    (index: number, servings: number | null) =>
+      setState((s) => ({
+        ...s,
+        items: s.items.map((it, i) => {
+          if (i !== index || it.source !== 'label' || !it.perServing) return it
+          return { ...it, servings, weightG: servings === null ? null : mulDecimal(servings, it.perServing.weightG) }
+        }),
+      })),
+    [],
+  )
   const setBg = useCallback((bg: number | null) => setState((s) => ({ ...s, bg })), [])
   const setIcrMode = useCallback((icrMode: IcrMode) => setState((s) => ({ ...s, icrMode })), [])
 
@@ -45,6 +58,7 @@ export function useMeal(datasetId: string) {
     selectItem,
     clearItems,
     setItemWeight,
+    setItemServings,
     setBg,
     setIcrMode,
   }
