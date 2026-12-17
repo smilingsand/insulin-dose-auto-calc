@@ -3,8 +3,13 @@ from fastapi import APIRouter, Request
 from backend.app.data_loader import FoodItem
 from backend.app.deps import get_dataset, get_food
 from backend.app.errors import ApiError
-from backend.app.models import FoodOut, FoodSearchHit
-from backend.app.search import DEFAULT_LIMIT, MAX_LIMIT
+from backend.app.models import FoodOut, FoodSearchHit, FoodSearchResponse
+from backend.app.search import (
+    DEFAULT_LIMIT,
+    MAX_LIMIT,
+    SEARCH_TOO_MANY_RESULTS,
+    TOO_MANY_MATCHES,
+)
 
 router = APIRouter()
 
@@ -25,15 +30,20 @@ def food_out(item: FoodItem) -> dict:
 @router.get("/foods/search")
 def search_foods(
     request: Request, dataset: str, q: str = "", limit: int = DEFAULT_LIMIT
-) -> list[FoodSearchHit]:
+) -> FoodSearchResponse:
     get_dataset(request, dataset)
     if not 1 <= limit <= MAX_LIMIT:
         raise ApiError("VALUE_OUT_OF_RANGE", "limit", 422)
     index = request.app.state.search_indexes[dataset]
-    return [
-        FoodSearchHit(**food_out(hit.item), score=round(hit.score, 1), match=hit.match)
-        for hit in index.search(q, limit)
-    ]
+    hits, match_count = index.search_with_count(q, limit)
+    return FoodSearchResponse(
+        items=[
+            FoodSearchHit(**food_out(h.item), score=round(h.score, 1), match=h.match)
+            for h in hits
+        ],
+        match_count=match_count,
+        warnings=[SEARCH_TOO_MANY_RESULTS] if match_count > TOO_MANY_MATCHES else [],
+    )
 
 
 @router.get("/foods/{dataset}/{food_id}")

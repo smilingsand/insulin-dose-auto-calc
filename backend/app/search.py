@@ -5,6 +5,8 @@
   完全相等 > 前缀 > 包含，同级名称短的优先。
 - 模糊匹配只作补充：排在所有子串命中之后，最多 FUZZY_MAX 条，标记 match="fuzzy"。
   英文用 rapidfuzz WRatio，用来容忍拼写错误（如 "banan"）。
+- 子串命中超过 TOO_MANY_MATCHES 条时，接口返回警告码 SEARCH_TOO_MANY_RESULTS，
+  前端提示用户输入更多内容；结果照常返回。
 - 名称列表在启动时按数据集预先建好，每次请求不重复处理。
 """
 
@@ -21,6 +23,9 @@ from backend.app.data_loader import FoodDataset, FoodItem
 
 MAX_LIMIT = 200  # 足够列出所有子串命中（如 AUSNUT 中文名含"米"的 158 条）
 DEFAULT_LIMIT = MAX_LIMIT
+
+TOO_MANY_MATCHES = 50  # 子串命中超过这个数时提示用户输入更多内容
+SEARCH_TOO_MANY_RESULTS = "SEARCH_TOO_MANY_RESULTS"
 
 FUZZY_SCORE_CUTOFF = 60  # 模糊补充的 WRatio 阈值（中英文共用），可调
 FUZZY_MAX = 10  # 模糊补充最多条数，避免候选列表被相似项淹没
@@ -82,10 +87,16 @@ class SearchIndex:
                     self.zh.add(i, alias, is_alias=True)
 
     def search(self, query: str, limit: int = DEFAULT_LIMIT) -> list[SearchHit]:
+        return self.search_with_count(query, limit)[0]
+
+    def search_with_count(
+        self, query: str, limit: int = DEFAULT_LIMIT
+    ) -> tuple[list[SearchHit], int]:
+        """返回 (结果, 子串命中总数)。总数是截断前的数量，可能大于 limit。"""
         q = query.strip().lower()
         limit = max(1, min(limit, MAX_LIMIT))
         if not q:
-            return []
+            return [], 0
         names = self.zh if has_chinese(q) else self.en
 
         # item idx -> (score, 名称长度)
@@ -98,7 +109,7 @@ class SearchIndex:
 
         hits = [SearchHit(self.items[i], s, "substring") for i, s in ranked(substring)]
         hits += [SearchHit(self.items[i], s, "fuzzy") for i, s in ranked(fuzzy)[:FUZZY_MAX]]
-        return hits[:limit]
+        return hits[:limit], len(substring)
 
 
 def _keep(scored: dict[int, tuple[float, int]], idx: int, score: float, length: int) -> None:

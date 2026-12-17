@@ -7,6 +7,7 @@ from backend.app.search import (
     FUZZY_MAX,
     FUZZY_SCORE_CUTOFF,
     MAX_LIMIT,
+    TOO_MANY_MATCHES,
     SearchIndex,
     has_chinese,
 )
@@ -187,3 +188,12 @@ def test_ties_prefer_shorter_name():
 def test_results_sorted_by_score_desc(au_index):
     scores = [h.score for h in au_index.search("bread")]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_search_with_count_threshold_boundary():
+    at = _index(*[_item(f"x{i}", en=f"Rice {i}") for i in range(TOO_MANY_MATCHES)])
+    over = _index(*[_item(f"x{i}", en=f"Rice {i}") for i in range(TOO_MANY_MATCHES + 1)])
+    assert TOO_MANY_MATCHES == 50
+    assert at.search_with_count("rice", 5)[1] == 50
+    hits, count = over.search_with_count("rice", 5)
+    assert (len(hits), count) == (5, 51)

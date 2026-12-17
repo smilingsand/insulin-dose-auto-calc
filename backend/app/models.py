@@ -79,3 +79,9 @@ class FoodOut(BaseModel):
 class FoodSearchHit(FoodOut):
     score: float
     match: Literal["substring", "fuzzy"]  # fuzzy = 不含关键字、只是相似的补充结果
+
+
+class FoodSearchResponse(BaseModel):
+    items: list[FoodSearchHit]
+    match_count: int  # 子串命中总数（截断前），不含模糊补充
+    warnings: list[str]  # 子串命中 > 50 时含 SEARCH_TOO_MANY_RESULTS

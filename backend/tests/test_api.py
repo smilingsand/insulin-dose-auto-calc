@@ -48,7 +48,9 @@ def assert_error(resp, status, code, field):
 def test_search_returns_fields_and_score(client):
     resp = client.get("/api/foods/search", params={"dataset": "ausnut2023", "q": "banan"})
     assert resp.status_code == 200
-    hits = resp.json()
+    data = resp.json()
+    assert data["warnings"] == []
+    hits = data["items"]
     assert hits
     first = hits[0]
     assert "banana" in first["name_en"].lower()
@@ -64,12 +66,31 @@ def test_search_returns_fields_and_score(client):
 def test_search_chinese_and_limit(client):
     resp = client.get("/api/foods/search", params={"dataset": "cn_food", "q": "米", "limit": 5})
     assert resp.status_code == 200
-    assert len(resp.json()) == 5
+    data = resp.json()
+    assert len(data["items"]) == 5
+    assert data["match_count"] == 66  # 总数不受 limit 影响
+    assert data["warnings"] == ["SEARCH_TOO_MANY_RESULTS"]
 
 
 def test_search_empty_query(client):
     resp = client.get("/api/foods/search", params={"dataset": "cn_food", "q": " "})
-    assert resp.json() == []
+    assert resp.json() == {"items": [], "match_count": 0, "warnings": []}
+
+
+@pytest.mark.parametrize(
+    ("dataset", "q", "count", "warn"),
+    [
+        ("ausnut2023", "米", 158, True),
+        ("ausnut2023", "egg", 56, True),
+        ("ausnut2023", "banana", 14, False),
+        ("ausnut2023", "bananna", 0, False),  # 只有模糊补充，不算命中
+    ],
+)
+def test_search_too_many_results_warning(client, dataset, q, count, warn):
+    data = client.get("/api/foods/search", params={"dataset": dataset, "q": q}).json()
+    assert data["match_count"] == count
+    assert data["warnings"] == (["SEARCH_TOO_MANY_RESULTS"] if warn else [])
+    assert len(data["items"]) >= min(count, 200)  # 提示不影响结果照常返回
 
 
 @pytest.mark.parametrize("limit", [0, 201])
