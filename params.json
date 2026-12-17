@@ -37,6 +37,16 @@
     "debounce_ms": 300
   },
 
+  "initial_settings": {
+    "_comment": "医生提供的初始值（PRD 2.6、3.5）：用户第一次打开、或在设置页点“恢复初始设置”时填入设置页，之后用户可以随意修改。只有前端使用；后端计算不使用任何默认值，每次请求必须带齐参数。必须落在 input_ranges 内，dose_min <= dose_max。",
+    "icr_strong": 5,
+    "icr_weak": 7,
+    "isf": 2,
+    "target_bg": 7,
+    "dose_min": 0,
+    "dose_max": 31
+  },
+
   "data_pipeline": {
     "_comment": "只被 scripts/build_food_data.py 使用：AUSNUT 含糖醇碳水 − 不含糖醇碳水 >= 该值（g/100g）时标记 sugar_alcohol_flag。",
     "sugar_alcohol_min_diff_g": 1.0

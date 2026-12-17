@@ -34,6 +34,31 @@ def test_current_values_match_prd():
     assert PARAMS.search.debounce_ms == 300  # PRD 3.2：搜索防抖 300ms
 
 
+def test_initial_settings_are_doctors_values():
+    """医生给的初始值（PRD 2.6），与医生原表夹具的参数一致。"""
+    s = PARAMS.initial_settings
+    assert (s.icr_strong, s.icr_weak, s.isf, s.target_bg) == (5, 7, 2, 7)
+    assert (s.dose_min, s.dose_max) == (0, 31)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("icr_strong", 0), ("icr_weak", 101), ("isf", 21), ("target_bg", 2.9), ("dose_max", 101)],
+)
+def test_initial_settings_must_be_inside_input_ranges(tmp_path, key, value):
+    data = _raw()
+    data["initial_settings"][key] = value
+    with pytest.raises(ValidationError):
+        load_params(_write(tmp_path, data))
+
+
+def test_initial_dose_min_above_max_rejected(tmp_path):
+    data = _raw()
+    data["initial_settings"]["dose_min"] = 32
+    with pytest.raises(ValidationError):
+        load_params(_write(tmp_path, data))
+
+
 def test_values_are_decimal():
     assert isinstance(PARAMS.input_ranges.bg_mmol.max, Decimal)
     assert str(PARAMS.input_ranges.bg_mmol.max) == "33.3"

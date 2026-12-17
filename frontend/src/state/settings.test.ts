@@ -10,8 +10,19 @@ import {
   type Settings,
 } from './settings'
 
-const valid = (over: Partial<Settings> = {}): Settings => ({
+// 没有任何医疗参数的状态（用户清空后）；测试数据，不是应用默认值
+const blank = (): Settings => ({
   ...initialSettings(),
+  icrStrong: null,
+  icrWeak: null,
+  isf: null,
+  targetBg: null,
+  doseMin: null,
+  doseMax: null,
+})
+
+const valid = (over: Partial<Settings> = {}): Settings => ({
+  ...blank(),
   icrStrong: 10,
   icrWeak: 15,
   isf: 2,
@@ -20,11 +31,15 @@ const valid = (over: Partial<Settings> = {}): Settings => ({
 })
 
 describe('initialSettings', () => {
-  test('has no default medical parameters', () => {
+  test('starts from the values provided by the doctor (PRD 2.6), which are complete and valid', () => {
     const s = initialSettings()
-    expect([s.icrStrong, s.icrWeak, s.isf, s.targetBg, s.doseMin, s.doseMax]).toEqual([null, null, null, null, null, null])
+    expect([s.icrStrong, s.icrWeak, s.isf, s.targetBg, s.doseMin, s.doseMax]).toEqual([5, 7, 2, 7, 0, 31])
     expect(s.visibleNutrients).toEqual([])
-    expect(isSettingsComplete(s)).toBe(false)
+    expect(isSettingsComplete(s)).toBe(true)
+  })
+
+  test('cleared (null) settings are incomplete, so calculation is not allowed', () => {
+    expect(isSettingsComplete(blank())).toBe(false)
   })
 })
 
@@ -34,7 +49,7 @@ describe('validateSettings', () => {
   })
 
   test('missing required parameters are reported as REQUIRED', () => {
-    expect(validateSettings(initialSettings())).toEqual({
+    expect(validateSettings(blank())).toEqual({
       icrStrong: 'REQUIRED',
       icrWeak: 'REQUIRED',
       isf: 'REQUIRED',

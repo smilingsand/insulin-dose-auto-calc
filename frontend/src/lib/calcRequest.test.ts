@@ -4,7 +4,7 @@ import type { MealItem } from '../types/food'
 import { buildCalculateRequest, validateBg, validateWeight } from './calcRequest'
 
 // 测试数据（ARCHITECTURE 4.4 公共设置），不是应用默认值
-const settings: Settings = { ...initialSettings(), icrStrong: 10, icrWeak: 15, isf: 2, targetBg: 6, doseMax: 20 }
+const settings: Settings = { ...initialSettings(), icrStrong: 10, icrWeak: 15, isf: 2, targetBg: 6, doseMin: null, doseMax: 20 }
 
 const dbItem: MealItem = {
   source: 'database', dataset: 'ausnut2023', foodId: '02A10101', displayName: { nameEn: 'Rice', nameZh: null },

@@ -1,11 +1,12 @@
 import { DEFAULT_DATASET_ID, isDatasetId, type DatasetId } from '../datasets'
 import { browserLanguage, isLanguage, type Language } from '../i18n'
 import { isNutrientKey, type NutrientKey } from '../nutrients'
-import { inRange } from '../params'
+import { INITIAL_SETTINGS, inRange } from '../params'
 
 export const SETTINGS_VERSION = 1
 
-// 医疗参数一律没有默认值：未设置为 null，未完整设置时不允许计算
+// 医疗参数的初始值来自 params.json 的 initial_settings（医生提供），用户可修改或清空；
+// 清空（null）或不合法时视为未设置，不允许计算（代码里不另写任何默认数值）
 export interface Settings {
   language: Language
   datasetId: DatasetId
@@ -27,12 +28,7 @@ export function initialSettings(): Settings {
   return {
     language: browserLanguage(),
     datasetId: DEFAULT_DATASET_ID,
-    icrStrong: null,
-    icrWeak: null,
-    isf: null,
-    targetBg: null,
-    doseMin: null,
-    doseMax: null,
+    ...INITIAL_SETTINGS, // 医生提供的初始值，来自 params.json
     visibleNutrients: [],
   }
 }

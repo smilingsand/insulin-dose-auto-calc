@@ -16,6 +16,16 @@ export const MAX_ITEMS: number = raw.meal.max_items
 export const SEARCH_TOO_MANY_MATCHES: number = raw.search.too_many_matches
 export const SEARCH_MAX_RESULTS: number = raw.search.max_results
 
+// 医生提供的初始设置值（PRD 2.6、3.5）：首次打开和"恢复初始设置"时填入设置页，用户可修改
+export const INITIAL_SETTINGS = {
+  icrStrong: raw.initial_settings.icr_strong,
+  icrWeak: raw.initial_settings.icr_weak,
+  isf: raw.initial_settings.isf,
+  targetBg: raw.initial_settings.target_bg,
+  doseMin: raw.initial_settings.dose_min,
+  doseMax: raw.initial_settings.dose_max,
+} as const
+
 // max 一律含等号；min 是否含等号由 min_inclusive 决定
 export function inRange(key: RangeKey, value: number): boolean {
   const { min, min_inclusive, max } = RANGES[key]

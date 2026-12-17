@@ -8,12 +8,55 @@ function stored() {
   return JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? 'null')
 }
 
+// 用户清空所有医疗参数后的存储状态
+function saveBlankSettings() {
+  localStorage.setItem(
+    SETTINGS_STORAGE_KEY,
+    JSON.stringify({ version: 1, language: 'en', datasetId: 'ausnut2023', icrStrong: null, icrWeak: null, isf: null, targetBg: null, doseMin: null, doseMax: null, visibleNutrients: [] }),
+  )
+}
+
 function openSettings() {
   window.history.pushState(null, '', '/settings')
   return render(<App />)
 }
 
+test('first open starts from the doctor values: complete, calculation allowed, note shown', async () => {
+  openSettings()
+  expect(screen.getByLabelText(/ICR \(strong\)/)).toHaveValue('5')
+  expect(screen.getByLabelText(/ICR \(weak\)/)).toHaveValue('7')
+  expect(screen.getByLabelText(/^ISF/)).toHaveValue('2')
+  expect(screen.getByLabelText(/Target blood glucose/)).toHaveValue('7')
+  expect(screen.getByLabelText(/Dose lower limit/)).toHaveValue('0')
+  expect(screen.getByLabelText(/Dose upper limit/)).toHaveValue('31')
+  expect(screen.getByRole('note')).toHaveTextContent(/Consult your doctor to confirm every value/)
+  expect(screen.getByText(/set up each device once/)).toBeInTheDocument()
+  expect(screen.queryByText(/no default/i)).not.toBeInTheDocument()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('a user can change a value and it is kept (not overwritten by the initial value)', async () => {
+  const { unmount } = openSettings()
+  await userEvent.clear(screen.getByLabelText(/ICR \(strong\)/))
+  await userEvent.type(screen.getByLabelText(/ICR \(strong\)/), '6')
+  expect(stored().icrStrong).toBe(6)
+  unmount()
+  render(<App />)
+  expect(screen.getByLabelText(/ICR \(strong\)/)).toHaveValue('6')
+})
+
+test('clearing a required value makes settings incomplete and the value stays empty', async () => {
+  const { unmount } = openSettings()
+  await userEvent.clear(screen.getByLabelText(/^ISF/))
+  expect(screen.getByRole('status')).toHaveTextContent('Fill in all required parameters')
+  expect(stored().isf).toBeNull()
+  unmount()
+  render(<App />)
+  expect(screen.getByLabelText(/^ISF/)).toHaveValue('')
+})
+
 test('calculate page guides to settings when parameters are not set', async () => {
+  saveBlankSettings()
   window.history.pushState(null, '', '/')
   render(<App />)
   expect(screen.getByText(/Set your parameters/)).toBeInTheDocument()
@@ -22,6 +65,7 @@ test('calculate page guides to settings when parameters are not set', async () =
 })
 
 test('settings are saved and survive a remount (page refresh)', async () => {
+  saveBlankSettings()
   const { unmount } = openSettings()
   await userEvent.type(screen.getByLabelText(/ICR \(strong\)/), '10')
   await userEvent.type(screen.getByLabelText(/ICR \(weak\)/), '15')
@@ -50,6 +94,7 @@ test('out-of-range and non-numeric values show errors and keep settings incomple
 })
 
 test('dose lower limit above upper limit is rejected', async () => {
+  saveBlankSettings()
   openSettings()
   await userEvent.type(screen.getByLabelText(/Dose upper limit/), '5')
   await userEvent.type(screen.getByLabelText(/Dose lower limit/), '8')
@@ -63,16 +108,17 @@ test('language switch applies immediately and is persisted', async () => {
   expect(stored().language).toBe('zh')
 })
 
-test('clearing all settings needs a second confirmation', async () => {
+test('restoring initial settings needs a second confirmation and brings back the doctor values', async () => {
   openSettings()
+  await userEvent.clear(screen.getByLabelText(/ICR \(strong\)/))
   await userEvent.type(screen.getByLabelText(/ICR \(strong\)/), '10')
-  await userEvent.click(screen.getByRole('button', { name: 'Clear all settings' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Restore initial settings' }))
   const dialog = screen.getByRole('alertdialog')
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   expect(stored().icrStrong).toBe(10)
 
-  await userEvent.click(screen.getByRole('button', { name: 'Clear all settings' }))
-  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, clear' }))
-  expect(stored().icrStrong).toBeNull()
-  expect(screen.getByLabelText(/ICR \(strong\)/)).toHaveValue('')
+  await userEvent.click(screen.getByRole('button', { name: 'Restore initial settings' }))
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, restore' }))
+  expect(stored().icrStrong).toBe(5)
+  expect(screen.getByLabelText(/ICR \(strong\)/)).toHaveValue('5')
 })

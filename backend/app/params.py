@@ -78,6 +78,17 @@ class DataPipeline(_Section):
     sugar_alcohol_min_diff_g: Decimal = Field(gt=0)
 
 
+class InitialSettings(_Section):
+    """医生提供的初始设置值，只有前端设置页使用（后端计算不用任何默认值）。"""
+
+    icr_strong: Decimal
+    icr_weak: Decimal
+    isf: Decimal
+    target_bg: Decimal
+    dose_min: Decimal
+    dose_max: Decimal
+
+
 class Params(_Section):
     version: int
     input_ranges: InputRanges
@@ -85,7 +96,26 @@ class Params(_Section):
     dose: Dose
     meal: Meal
     search: Search
+    initial_settings: InitialSettings
     data_pipeline: DataPipeline
+
+    @model_validator(mode="after")
+    def _initial_settings_valid(self) -> Params:
+        r, s = self.input_ranges, self.initial_settings
+        checks = [
+            ("icr_strong", r.icr, s.icr_strong),
+            ("icr_weak", r.icr, s.icr_weak),
+            ("isf", r.isf, s.isf),
+            ("target_bg", r.target_bg, s.target_bg),
+            ("dose_min", r.dose_limit, s.dose_min),
+            ("dose_max", r.dose_limit, s.dose_max),
+        ]
+        for name, rng, value in checks:
+            if not rng.contains(value):
+                raise ValueError(f"initial_settings.{name} is outside input_ranges")
+        if s.dose_min > s.dose_max:
+            raise ValueError("initial_settings.dose_min must be <= dose_max")
+        return self
 
 
 def load_params(path: Path = PARAMS_FILE) -> Params:

@@ -24,7 +24,12 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <p className="text-sm text-gray-600">{t('settings.saveNote')}</p>
+      <div>
+        <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base font-medium text-amber-900">
+          {t('settings.safetyNote')}
+        </p>
+        <p className="mt-2 text-sm text-gray-600">{t('settings.saveNote')}</p>
+      </div>
 
       <section>
         <h2 className={sectionTitle}>{t('settings.language')}</h2>
