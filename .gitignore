@@ -1,46 +1,43 @@
-# Python-generated files
+# Python
 __pycache__/
 *.py[oc]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Node / Next.js generated files
+# Node / frontend
 node_modules/
-.next/
-out/
+dist/
 .npm-cache/
 .npm-cache*/
+*.tsbuildinfo
+*.log
+
+# Vercel / local tooling
 .vercel/
 .playwright-cli/
-*.tsbuildinfo
-.next-dev.*.log
 
-# bak files
-*.bak
-
-# database
-
-
-# tools
-tools/
-
-# temp files
-temp/
-
-# docs
-docs/
-
-# agent tool related
-.codex/
-codex/
+# Agent / editor environment
 .claude/
-claude/
+.codex/
+.vscode/
+.idea/
+
+# Dev-process records (not uploaded; decide what to publish after development)
+proj-info/
+docs/
 task_plan.md
 findings.md
 progress.md
 
-# Persistent project-control records are intentionally versioned after migration.
-!proj-info/
-!proj-info/**/*.md
-
-# build / env
-.venv/
-dist/
+# Misc
+*.bak
+temp/
+tools/
+.env
+.env.*
+.DS_Store
+Thumbs.db
