@@ -1,0 +1,366 @@
+"""T07：/api/foods/*、/api/calculate、/api/recognize。
+
+医疗参数只是测试数据（同 ARCHITECTURE 4.4），不是应用默认值。
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app.main import app
+
+NORMAL_FOOD = ("ausnut2023", "F003651")  # Dumpling, savoury, meat, fried：28.1 g/100g
+SUGAR_ALCOHOL_FOOD = ("ausnut2023", "F004760")  # Juice, prune, commercial：带糖醇标记
+CN_FOOD = ("cn_food", "259")  # 小麦粉(标准粉)：73.6 g/100g
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def db_item(food=NORMAL_FOOD, weight_g=150):
+    return {"source": "database", "dataset": food[0], "food_id": food[1], "weight_g": weight_g}
+
+
+def body(items=None, **overrides):
+    b = {
+        "items": items if items is not None else [db_item()],
+        "bg_mmol": 8.0,
+        "icr": 10,
+        "isf": 2,
+        "target_bg": 6.0,
+        "dose_min": None,
+        "dose_max": None,
+    }
+    b.update(overrides)
+    return b
+
+
+def assert_error(resp, status, code, field):
+    assert resp.status_code == status, resp.text
+    assert resp.json() == {"error_code": code, "field": field}
+
+
+# ---------- /api/foods ----------
+
+
+def test_search_returns_fields_and_score(client):
+    resp = client.get("/api/foods/search", params={"dataset": "ausnut2023", "q": "banan"})
+    assert resp.status_code == 200
+    hits = resp.json()
+    assert 0 < len(hits) <= 10
+    first = hits[0]
+    assert "banana" in first["name_en"].lower()
+    assert set(first) >= {
+        "id", "name_en", "name_zh", "category", "carb_per_100g",
+        "sugar_alcohol_flag", "nutrients", "score",
+    }
+    assert set(first["nutrients"]) == {
+        "energy_kj", "protein_g", "fat_g", "carb_g", "fiber_g", "sodium_mg",
+    }
+
+
+def test_search_chinese_and_limit(client):
+    resp = client.get("/api/foods/search", params={"dataset": "cn_food", "q": "米", "limit": 5})
+    assert resp.status_code == 200
+    assert len(resp.json()) == 5
+
+
+def test_search_empty_query(client):
+    resp = client.get("/api/foods/search", params={"dataset": "cn_food", "q": " "})
+    assert resp.json() == []
+
+
+@pytest.mark.parametrize("limit", [0, 31])
+def test_search_limit_out_of_range(client, limit):
+    resp = client.get("/api/foods/search", params={"dataset": "cn_food", "q": "米", "limit": limit})
+    assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "limit")
+
+
+def test_search_unknown_dataset(client):
+    resp = client.get("/api/foods/search", params={"dataset": "nope", "q": "rice"})
+    assert_error(resp, 404, "DATASET_NOT_FOUND", "dataset")
+
+
+def test_search_missing_dataset_param(client):
+    resp = client.get("/api/foods/search", params={"q": "rice"})
+    assert_error(resp, 422, "INVALID_REQUEST", "dataset")
+
+
+def test_food_detail(client):
+    resp = client.get("/api/foods/ausnut2023/F004760")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == "F004760"
+    assert data["carb_per_100g"] == 12.3
+    assert data["sugar_alcohol_flag"] is True
+    assert "nutrients" in data
+
+
+def test_food_detail_not_found(client):
+    assert_error(client.get("/api/foods/ausnut2023/NOPE"), 404, "FOOD_NOT_FOUND", "id")
+
+
+def test_food_detail_unknown_dataset(client):
+    assert_error(client.get("/api/foods/nope/F004760"), 404, "DATASET_NOT_FOUND", "dataset")
+
+
+# ---------- /api/calculate：正常 ----------
+
+
+def test_calculate_database_item(client):
+    resp = client.post("/api/calculate", json=body())
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {
+        "items": [{"carb_per_100g": 28.1, "weight_g": 150, "carb_g": 42.15}],
+        "total_carb_g": 42.15,
+        "meal_part": 4.215,
+        "correction_part": 1.0,
+        "raw_dose": 5.215,
+        "dose": 5,
+        "warnings": [],
+    }
+
+
+def test_calculate_ignores_client_carb_for_database_item(client):
+    item = db_item() | {"carb_per_100g": 99}
+    resp = client.post("/api/calculate", json=body([item]))
+    assert resp.status_code == 200
+    assert resp.json()["items"][0]["carb_per_100g"] == 28.1
+    assert resp.json()["dose"] == 5
+
+
+def test_calculate_cn_food(client):
+    resp = client.post("/api/calculate", json=body([db_item(CN_FOOD, 100)], bg_mmol=6.0))
+    data = resp.json()
+    assert data["total_carb_g"] == 73.6
+    assert data["raw_dose"] == 7.36
+    assert data["dose"] == 7
+
+
+def test_calculate_label_item(client):
+    item = {"source": "label", "carb_per_100g": 60, "weight_g": 100, "name": "cereal"}
+    resp = client.post("/api/calculate", json=body([item]))
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total_carb_g"] == 60
+    assert data["dose"] == 7
+
+
+def test_calculate_float_trap(client):
+    # ARCHITECTURE 4.4 #6：30/10 + (6.6-6.0)/0.2 = 6，不能因浮点误差变成 5
+    item = {"source": "label", "carb_per_100g": 30, "weight_g": 100}
+    resp = client.post("/api/calculate", json=body([item], bg_mmol=6.6, isf=0.2))
+    assert resp.json()["dose"] == 6
+    assert resp.json()["raw_dose"] == 6.0
+
+
+def test_calculate_rounded_down_warning(client):
+    item = {"source": "label", "carb_per_100g": 59, "weight_g": 100}
+    resp = client.post("/api/calculate", json=body([item], bg_mmol=6.0))
+    data = resp.json()
+    assert (data["raw_dose"], data["dose"]) == (5.9, 5)
+    assert data["warnings"] == ["DOSE_ROUNDED_DOWN"]
+
+
+def test_calculate_clamped_to_zero(client):
+    item = {"source": "label", "carb_per_100g": 0, "weight_g": 100}
+    resp = client.post("/api/calculate", json=body([item], bg_mmol=4.0))
+    data = resp.json()
+    assert data["raw_dose"] == -1.0
+    assert data["dose"] == 0
+    assert data["warnings"] == ["DOSE_CLAMPED_TO_ZERO"]
+
+
+# ---------- 剂量上下限：只提示，不截断 ----------
+
+
+def test_dose_above_max_not_truncated(client):
+    item = {"source": "label", "carb_per_100g": 100, "weight_g": 200}
+    resp = client.post("/api/calculate", json=body([item], bg_mmol=12.0, dose_max=20))
+    data = resp.json()
+    assert data["dose"] == 23
+    assert data["warnings"] == ["DOSE_ABOVE_MAX"]
+
+
+def test_dose_below_min_not_raised(client):
+    item = {"source": "label", "carb_per_100g": 20, "weight_g": 100}
+    resp = client.post("/api/calculate", json=body([item], bg_mmol=6.0, dose_min=3))
+    data = resp.json()
+    assert data["dose"] == 2
+    assert data["warnings"] == ["DOSE_BELOW_MIN"]
+
+
+# ---------- 糖醇警告 ----------
+
+
+def test_sugar_alcohol_warning(client):
+    resp = client.post("/api/calculate", json=body([db_item(SUGAR_ALCOHOL_FOOD, 100)]))
+    data = resp.json()
+    assert data["items"][0]["carb_per_100g"] == 12.3
+    assert "CARB_SUGAR_ALCOHOL" in data["warnings"]
+
+
+def test_no_sugar_alcohol_warning_for_label_or_normal_food(client):
+    assert "CARB_SUGAR_ALCOHOL" not in client.post("/api/calculate", json=body()).json()["warnings"]
+
+
+# ---------- BG_HYPO 边界 ----------
+
+
+def test_bg_3_9_rejected_as_hypo(client):
+    resp = client.post("/api/calculate", json=body(bg_mmol=3.9))
+    assert_error(resp, 422, "BG_HYPO", "bg_mmol")
+
+
+def test_bg_4_0_calculates(client):
+    resp = client.post("/api/calculate", json=body(bg_mmol=4.0))
+    assert resp.status_code == 200
+    assert resp.json()["correction_part"] == -1.0
+
+
+def test_bg_1_0_is_hypo_not_out_of_range(client):
+    assert_error(client.post("/api/calculate", json=body(bg_mmol=1.0)), 422, "BG_HYPO", "bg_mmol")
+
+
+def test_hypo_reported_before_other_range_errors(client):
+    resp = client.post("/api/calculate", json=body(bg_mmol=3.0, icr=0))
+    assert_error(resp, 422, "BG_HYPO", "bg_mmol")
+
+
+# ---------- 越界（PRD 2.4） ----------
+
+OUT_OF_RANGE = [
+    ({"bg_mmol": 0.9}, "bg_mmol"),
+    ({"bg_mmol": 33.4}, "bg_mmol"),
+    ({"icr": 0}, "icr"),
+    ({"icr": -1}, "icr"),
+    ({"icr": 100.1}, "icr"),
+    ({"isf": 0}, "isf"),
+    ({"isf": 20.1}, "isf"),
+    ({"target_bg": 2.9}, "target_bg"),
+    ({"target_bg": 15.1}, "target_bg"),
+    ({"dose_min": -1}, "dose_min"),
+    ({"dose_max": 100.5}, "dose_max"),
+    ({"dose_min": 10, "dose_max": 5}, "dose_min"),
+]
+
+
+@pytest.mark.parametrize(("overrides", "field"), OUT_OF_RANGE)
+def test_param_out_of_range(client, overrides, field):
+    resp = client.post("/api/calculate", json=body(**overrides))
+    assert_error(resp, 422, "VALUE_OUT_OF_RANGE", field)
+
+
+IN_RANGE_BOUNDARIES = [
+    {"bg_mmol": 33.3},
+    {"icr": 100},
+    {"isf": 20},
+    {"target_bg": 3.0},
+    {"target_bg": 15.0},
+    {"dose_min": 0, "dose_max": 0},
+    {"dose_min": 100, "dose_max": 100},
+]
+
+
+@pytest.mark.parametrize("overrides", IN_RANGE_BOUNDARIES)
+def test_param_boundaries_accepted(client, overrides):
+    assert client.post("/api/calculate", json=body(**overrides)).status_code == 200
+
+
+@pytest.mark.parametrize("weight", [0.9, 3000.1])
+def test_weight_out_of_range(client, weight):
+    resp = client.post("/api/calculate", json=body([db_item(weight_g=weight)]))
+    assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "items.0.weight_g")
+
+
+@pytest.mark.parametrize("weight", [1, 3000])
+def test_weight_boundaries_accepted(client, weight):
+    assert client.post("/api/calculate", json=body([db_item(weight_g=weight)])).status_code == 200
+
+
+@pytest.mark.parametrize(("carb", "ok"), [(-0.1, False), (0, True), (100, True), (100.1, False)])
+def test_label_carb_range(client, carb, ok):
+    item = {"source": "label", "carb_per_100g": carb, "weight_g": 100}
+    resp = client.post("/api/calculate", json=body([item], bg_mmol=6.0))
+    if ok:
+        assert resp.status_code == 200
+    else:
+        assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "items.0.carb_per_100g")
+
+
+# ---------- 食品/数据集不存在 ----------
+
+
+def test_calculate_food_not_found(client):
+    resp = client.post("/api/calculate", json=body([db_item(("ausnut2023", "NOPE"))]))
+    assert_error(resp, 404, "FOOD_NOT_FOUND", "items.0.food_id")
+
+
+def test_calculate_dataset_not_found(client):
+    resp = client.post("/api/calculate", json=body([db_item(("nope", "F003651"))]))
+    assert_error(resp, 404, "DATASET_NOT_FOUND", "items.0.dataset")
+
+
+# ---------- 多项 / 空 items ----------
+
+
+def test_multi_item_not_supported(client):
+    resp = client.post("/api/calculate", json=body([db_item(), db_item()]))
+    assert_error(resp, 400, "MULTI_ITEM_NOT_SUPPORTED", "items")
+
+
+def test_empty_items_rejected(client):
+    assert_error(client.post("/api/calculate", json=body([])), 422, "INVALID_REQUEST", "items")
+
+
+# ---------- 结构错误：不得有默认医疗参数 ----------
+
+
+@pytest.mark.parametrize("missing", ["bg_mmol", "icr", "isf", "target_bg"])
+def test_missing_medical_param_rejected(client, missing):
+    b = body()
+    del b[missing]
+    assert_error(client.post("/api/calculate", json=b), 422, "INVALID_REQUEST", missing)
+
+
+def test_string_number_rejected(client):
+    resp = client.post("/api/calculate", json=body(icr="10"))
+    assert_error(resp, 422, "INVALID_REQUEST", "icr")
+
+
+def test_missing_item_field_path(client):
+    item = {"source": "database", "dataset": "ausnut2023", "food_id": "F003651"}
+    resp = client.post("/api/calculate", json=body([item]))
+    assert_error(resp, 422, "INVALID_REQUEST", "items.0.weight_g")
+
+
+def test_unknown_source_rejected(client):
+    item = {"source": "photo", "weight_g": 100}
+    resp = client.post("/api/calculate", json=body([item]))
+    assert resp.status_code == 422
+    assert resp.json()["error_code"] == "INVALID_REQUEST"
+
+
+def test_error_response_has_no_text(client):
+    data = client.post("/api/calculate", json=body(bg_mmol=3.9)).json()
+    assert set(data) == {"error_code", "field"}
+
+
+# ---------- /api/recognize ----------
+
+
+def test_recognize_not_implemented(client):
+    assert_error(client.post("/api/recognize"), 501, "NOT_IMPLEMENTED", None)
+
+
+def test_nan_rejected(client):
+    raw = '{"items":[{"source":"label","carb_per_100g":10,"weight_g":100}],' \
+        '"bg_mmol":NaN,"icr":10,"isf":2,"target_bg":6}'
+    resp = client.post("/api/calculate", content=raw, headers={"content-type": "application/json"})
+    assert_error(resp, 422, "INVALID_REQUEST", "bg_mmol")
+
+
+def test_bool_rejected(client):
+    assert_error(client.post("/api/calculate", json=body(isf=True)), 422, "INVALID_REQUEST", "isf")

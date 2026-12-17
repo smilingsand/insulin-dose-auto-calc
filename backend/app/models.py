@@ -1,0 +1,80 @@
+"""Pydantic 请求/响应模型（ARCHITECTURE 4.5）。
+
+请求模型只做结构和类型校验（strict：不接受字符串数字、布尔值、NaN/Infinity）；
+数值范围校验在 validation.py，以便返回统一的错误码。
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+_REQUEST_CONFIG = ConfigDict(strict=True, allow_inf_nan=False)
+
+Number = float  # strict 模式下 float 字段也接受 JSON 整数
+
+
+class DatabaseItem(BaseModel):
+    """数据库食品：碳水由后端按 food_id 查，前端即使传了 carb_per_100g 也会被忽略。"""
+
+    model_config = _REQUEST_CONFIG
+    source: Literal["database"]
+    dataset: str
+    food_id: str
+    weight_g: Number
+
+
+class LabelItem(BaseModel):
+    """包装配比表：前端直接给出每 100g 碳水。"""
+
+    model_config = _REQUEST_CONFIG
+    source: Literal["label"]
+    carb_per_100g: Number
+    weight_g: Number
+    name: str | None = None
+
+
+MealItem = Annotated[DatabaseItem | LabelItem, Field(discriminator="source")]
+
+
+class CalculateRequest(BaseModel):
+    model_config = _REQUEST_CONFIG
+    items: list[MealItem]
+    bg_mmol: Number
+    icr: Number
+    isf: Number
+    target_bg: Number
+    dose_min: Number | None = None
+    dose_max: Number | None = None
+
+
+class CalculatedItem(BaseModel):
+    carb_per_100g: float
+    weight_g: float
+    carb_g: float
+
+
+class CalculateResponse(BaseModel):
+    items: list[CalculatedItem]
+    total_carb_g: float
+    meal_part: float
+    correction_part: float
+    raw_dose: float
+    dose: int
+    warnings: list[str]
+
+
+class FoodOut(BaseModel):
+    id: str
+    name_en: str | None
+    name_zh: str | None
+    category: str | None
+    aliases: list[str]
+    carb_per_100g: float
+    sugar_alcohol_flag: bool
+    nutrients: dict[str, float | None]
+
+
+class FoodSearchHit(FoodOut):
+    score: float

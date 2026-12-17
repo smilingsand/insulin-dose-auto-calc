@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
 from backend.app import config
 from backend.app.data_loader import load_all
-from backend.app.errors import ApiError, api_error_handler
-from backend.app.routers import datasets, health
+from backend.app.errors import ApiError, api_error_handler, validation_error_handler
+from backend.app.routers import calculate, datasets, foods, health, recognize
 from backend.app.search import build_indexes
 
 
@@ -18,5 +19,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Mealtime Insulin Dose", lifespan=lifespan)
 app.add_exception_handler(ApiError, api_error_handler)
-app.include_router(health.router, prefix="/api")
-app.include_router(datasets.router, prefix="/api")
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+for module in (health, datasets, foods, calculate, recognize):
+    app.include_router(module.router, prefix="/api")
