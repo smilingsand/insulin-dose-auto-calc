@@ -13,17 +13,6 @@ __pycache__/
 *.key
 .vercel/
 
-# Logs and temp files
-*.log
-*.tmp
-
-# OS / editor files
-.DS_Store
-Thumbs.db
-desktop.ini
-.vscode/
-.idea/
-
 # Agent / dev-process content (not uploaded)
 .claude/
 CLAUDE.md
