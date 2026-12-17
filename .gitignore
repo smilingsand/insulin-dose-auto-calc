@@ -1,43 +1,14 @@
-# Python
+# Python environment and caches
 __pycache__/
 *.py[oc]
 .venv/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
 
-# Node / frontend
-node_modules/
-dist/
-.npm-cache/
-.npm-cache*/
-*.tsbuildinfo
-*.log
-
-# Vercel / local tooling
-.vercel/
-.playwright-cli/
-
-# Agent / editor environment
+# Agent / dev-process content (not uploaded)
 .claude/
-.codex/
-.vscode/
-.idea/
-
-# Dev-process records (not uploaded; decide what to publish after development)
+CLAUDE.md
 proj-info/
 docs/
-task_plan.md
-findings.md
-progress.md
 
-# Misc
-*.bak
-temp/
-tools/
-.env
-.env.*
-.DS_Store
-Thumbs.db
+# Frontend: node_modules/ and dist/ are ignored by frontend/.gitignore
