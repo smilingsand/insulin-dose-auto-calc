@@ -81,7 +81,8 @@ export default function ResultCard({ request, response, icrMode, showBreakdown =
     >
       <h2 className="text-base font-medium text-gray-600">{t('result.title')}</h2>
       <div className="mt-1 flex items-center gap-3">
-        <p className="shrink-0 text-gray-900" data-testid="dose">
+        {/* 剂量区留出左侧空间，提示框的左边缘约在屏幕宽度 1/3 处（位数多时自动变宽，提示框随之右移） */}
+        <p className="w-1/4 min-w-fit shrink-0 text-gray-900" data-testid="dose">
           <span className="text-6xl font-bold text-blue-700">{r.dose}</span>
           <span className="ml-2 text-2xl font-bold text-blue-700">{t('unit.u')}</span>
         </p>
