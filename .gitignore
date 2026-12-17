@@ -20,3 +20,7 @@ proj-info/
 
 # Source data: only data/processed/ is used at runtime; raw Excel files are not uploaded
 data/raw/
+
+# Logs and temp files
+*.log
+*.tmp
