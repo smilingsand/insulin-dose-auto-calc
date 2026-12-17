@@ -1,0 +1,196 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import App from '../App'
+import i18n, { SETTINGS_STORAGE_KEY } from '../i18n'
+import type { CalculateResponse } from '../types/food'
+
+// 测试数据（ARCHITECTURE 4.4 公共设置 + 上限 20），不是应用默认值
+function saveSettings(extra: object = {}) {
+  localStorage.setItem(
+    SETTINGS_STORAGE_KEY,
+    JSON.stringify({ version: 1, language: 'en', datasetId: 'ausnut2023', icrStrong: 10, icrWeak: 15, isf: 2, targetBg: 6, doseMin: null, doseMax: 20, visibleNutrients: [], ...extra }),
+  )
+}
+
+function mockCalculate(resp: CalculateResponse | { status: number; body: object }) {
+  const fetchMock = vi.fn().mockImplementation(async () =>
+    'status' in resp
+      ? { ok: false, status: resp.status, json: async () => resp.body }
+      : { ok: true, json: async () => resp },
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const resp = (over: Partial<CalculateResponse>): CalculateResponse => ({
+  items: [{ carb_per_100g: 100, weight_g: 60, carb_g: 60 }],
+  total_carb_g: 60, meal_part: 6, correction_part: 1, raw_dose: 7, dose: 7, warnings: [], ...over,
+})
+
+// 用 Label 标签填每100g碳水，再填重量和血糖
+async function fillMeal(per100: string, weight: string, bg: string) {
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), per100)
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  await userEvent.type(screen.getByLabelText('Weight'), weight)
+  await userEvent.type(screen.getByLabelText('Current blood glucose'), bg)
+}
+
+beforeEach(async () => {
+  await i18n.changeLanguage('en')
+  window.history.pushState(null, '', '/')
+})
+afterEach(() => vi.unstubAllGlobals())
+
+test('case #1: full flow sends the right request and shows dose, breakdown and disclaimer', async () => {
+  saveSettings()
+  const fetchMock = mockCalculate(resp({}))
+  render(<App />)
+  await fillMeal('100', '60', '8.0')
+  expect(screen.getByRole('button', { name: 'Strong 10' })).toHaveAttribute('aria-pressed', 'true') // 默认"强"
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+
+  const [url, init] = fetchMock.mock.calls[0]
+  expect(url).toBe('/api/calculate')
+  expect(JSON.parse(init.body)).toEqual({
+    items: [{ source: 'label', carb_per_100g: 100, weight_g: 60 }],
+    bg_mmol: 8, icr: 10, isf: 2, target_bg: 6, dose_min: null, dose_max: 20,
+  })
+  const result = await screen.findByTestId('result')
+  expect(within(result).getByTestId('dose')).toHaveTextContent('7U')
+  expect(result).toHaveTextContent('60 g × 100 g ÷ 100 = 60 g')
+  expect(result).toHaveTextContent('60 g ÷ 10 g/U = 6 U')
+  expect(result).toHaveTextContent('(8 − 6) mmol/L ÷ 2 mmol/L/U = 1 U')
+  expect(result).toHaveTextContent('ICR (Strong)')
+  expect(result).toHaveTextContent('does not replace your doctor')
+  expect(within(result).queryByRole('list')).not.toBeInTheDocument() // 无警告
+})
+
+test('weak mode sends ICR(weak)', async () => {
+  saveSettings()
+  const fetchMock = mockCalculate(resp({ meal_part: 4, raw_dose: 5, dose: 5 }))
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await userEvent.click(screen.getByRole('button', { name: 'Weak 15' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).icr).toBe(15)
+  expect(await screen.findByTestId('result')).toHaveTextContent('ICR (Weak)')
+})
+
+test('case #7: above the upper limit only warns, dose is shown unchanged', async () => {
+  saveSettings()
+  mockCalculate(resp({
+    items: [{ carb_per_100g: 100, weight_g: 200, carb_g: 200 }],
+    total_carb_g: 200, meal_part: 20, correction_part: 3, raw_dose: 23, dose: 23, warnings: ['DOSE_ABOVE_MAX'],
+  }))
+  render(<App />)
+  await fillMeal('100', '200', '12')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  const result = await screen.findByTestId('result')
+  expect(within(result).getByTestId('dose')).toHaveTextContent('23U')
+  expect(result).toHaveTextContent('The dose (23 U) is above your upper limit of 20 U. Please consult your doctor.')
+})
+
+test('case #9: rounded-down hint shows the truncated raw value', async () => {
+  saveSettings()
+  mockCalculate(resp({
+    items: [{ carb_per_100g: 59, weight_g: 100, carb_g: 59 }],
+    total_carb_g: 59, meal_part: 5.9, correction_part: 0, raw_dose: 5.9, dose: 5, warnings: ['DOSE_ROUNDED_DOWN'],
+  }))
+  render(<App />)
+  await fillMeal('59', '100', '6')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  const result = await screen.findByTestId('result')
+  expect(within(result).getByTestId('dose')).toHaveTextContent('5U')
+  expect(result).toHaveTextContent('Before rounding the dose was 5.9 U. It has been rounded down to 5 U')
+})
+
+test('blood glucose below 4.0 blocks calculation with a red alert; 4.0 is allowed', async () => {
+  saveSettings()
+  const fetchMock = mockCalculate(resp({}))
+  render(<App />)
+  await fillMeal('100', '60', '3.9')
+  expect(screen.getByRole('alert')).toHaveTextContent('below 4.0 mmol/L. Treat low blood glucose first')
+  expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
+  expect(screen.getByLabelText('Current blood glucose')).toHaveAttribute('aria-invalid', 'true')
+
+  const bg = screen.getByLabelText('Current blood glucose')
+  await userEvent.clear(bg)
+  await userEvent.type(bg, '4.0')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Calculate' })).toBeEnabled()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test('out-of-range weight and blood glucose disable the button', async () => {
+  saveSettings()
+  render(<App />)
+  await fillMeal('100', '3001', '40')
+  expect(screen.getAllByText(/Value out of range/)).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
+})
+
+test('without complete settings the button is disabled and the user is sent to settings', async () => {
+  saveSettings({ isf: null })
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Go to settings' }))
+  expect(window.location.pathname).toBe('/settings')
+})
+
+test('shows what is still missing', async () => {
+  saveSettings()
+  render(<App />)
+  expect(screen.getByText('Choose a food first.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '50')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  expect(screen.getByText('Enter the weight of the food.')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Weight'), '100')
+  expect(screen.getByText('Enter your current blood glucose.')).toBeInTheDocument()
+})
+
+test('changing any input hides the old result', async () => {
+  saveSettings()
+  mockCalculate(resp({}))
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  await screen.findByTestId('result')
+  await userEvent.type(screen.getByLabelText('Current blood glucose'), '5')
+  expect(screen.queryByTestId('result')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Weak 15' }))
+  expect(screen.queryByTestId('result')).not.toBeInTheDocument()
+})
+
+test('backend error codes are translated with the field name', async () => {
+  saveSettings()
+  mockCalculate({ status: 422, body: { error_code: 'VALUE_OUT_OF_RANGE', field: 'items.0.weight_g' } })
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Weight: Value out of range.')
+  expect(screen.queryByTestId('result')).not.toBeInTheDocument()
+})
+
+test('backend BG_HYPO shows the hypoglycaemia alert', async () => {
+  saveSettings()
+  mockCalculate({ status: 422, body: { error_code: 'BG_HYPO', field: 'bg_mmol' } })
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Treat low blood glucose first')
+})
+
+test('weight is cleared when another food is chosen; blood glucose is kept', async () => {
+  saveSettings()
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '20')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  expect(screen.getByLabelText('Weight')).toHaveValue('')
+  expect(screen.getByLabelText('Current blood glucose')).toHaveValue('8')
+})

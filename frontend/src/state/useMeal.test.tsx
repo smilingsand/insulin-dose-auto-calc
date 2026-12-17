@@ -25,3 +25,22 @@ test('switching the food table clears the selected food', () => {
   rerender({ ds: 'cn_food' })
   expect(result.current.items).toEqual([])
 })
+
+test('weight belongs to the item; blood glucose and ICR mode survive a food-table switch', () => {
+  const { result, rerender } = renderHook(({ ds }) => useMeal(ds), { initialProps: { ds: 'ausnut2023' } })
+  expect(result.current.icrMode).toBe('strong') // PRD 3.1 默认"强"
+  expect(result.current.bg).toBeNull()
+  act(() => result.current.selectItem(mealItemFromHit('ausnut2023', hit('a'))))
+  act(() => result.current.setItemWeight(0, 150))
+  act(() => result.current.setBg(8))
+  act(() => result.current.setIcrMode('weak'))
+  expect(result.current.items[0].weightG).toBe(150)
+  const sel = result.current.selection
+  act(() => result.current.selectItem(mealItemFromHit('ausnut2023', hit('b'))))
+  expect(result.current.items[0].weightG).toBeNull()
+  expect(result.current.selection).toBe(sel + 1)
+  rerender({ ds: 'cn_food' })
+  expect(result.current.items).toEqual([])
+  expect(result.current.bg).toBe(8)
+  expect(result.current.icrMode).toBe('weak')
+})

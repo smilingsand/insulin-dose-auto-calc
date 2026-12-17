@@ -1,0 +1,110 @@
+import type { Ref } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatFloor, formatFloorApprox, formatNumber } from '../lib/format'
+import type { CalculateRequest, CalculateResponse, IcrMode } from '../types/food'
+
+interface Props {
+  request: CalculateRequest
+  response: CalculateResponse
+  icrMode: IcrMode
+  ref?: Ref<HTMLElement>
+}
+
+// 剂量上下限警告：只提示，剂量原样显示（PRD 2.3）
+const LIMIT_WARNINGS = new Set(['DOSE_ABOVE_MAX', 'DOSE_BELOW_MIN'])
+
+// 结果卡片（PRD 3.1、ARCHITECTURE 5.4）：大号剂量 → 算式拆解 → 警告 → 免责声明。
+// 数字只做显示格式化；碳水 1 位小数（PRD 2.1）；"合计（取整前）"和取整提示一律向下截取，不能显示成比剂量更大的整数。
+export default function ResultCard({ request, response, icrMode, ref }: Props) {
+  const { t, i18n } = useTranslation()
+  const r = response
+
+  const warningText = (code: string): string => {
+    const key = `warning.${code}`
+    if (!i18n.exists(key)) return t('warning.UNKNOWN', { code })
+    switch (code) {
+      case 'DOSE_ROUNDED_DOWN':
+        return t(key, { raw: formatFloor(r.raw_dose, 1), dose: r.dose })
+      case 'DOSE_CLAMPED_TO_ZERO':
+        return t(key, { raw: formatFloorApprox(r.raw_dose, 2) })
+      case 'DOSE_ABOVE_MAX':
+        return t(key, { limit: request.dose_max === null ? '' : formatNumber(request.dose_max), dose: r.dose })
+      case 'DOSE_BELOW_MIN':
+        return t(key, { limit: request.dose_min === null ? '' : formatNumber(request.dose_min), dose: r.dose })
+      default:
+        return t(key)
+    }
+  }
+
+  const rows: { label: string; value: string }[] = [
+    ...r.items.map((it) => ({
+      label: t('result.carb'),
+      value: t('result.carbFormula', {
+        weight: formatNumber(it.weight_g),
+        per100: formatNumber(it.carb_per_100g),
+        carb: formatNumber(it.carb_g, 1),
+      }),
+    })),
+    {
+      label: t('result.meal', { mode: t(`calc.icr.mode.${icrMode}`) }),
+      value: t('result.mealFormula', {
+        carb: formatNumber(r.total_carb_g, 1),
+        icr: formatNumber(request.icr),
+        value: formatNumber(r.meal_part),
+      }),
+    },
+    {
+      label: t('result.correction'),
+      value: t('result.correctionFormula', {
+        bg: formatNumber(request.bg_mmol),
+        target: formatNumber(request.target_bg),
+        isf: formatNumber(request.isf),
+        value: formatNumber(r.correction_part),
+      }),
+    },
+    { label: t('result.total'), value: t('result.unitValue', { value: formatFloorApprox(r.raw_dose, 2) }) },
+    { label: t('result.final'), value: t('result.unitValue', { value: r.dose }) },
+  ]
+
+  return (
+    <section
+      ref={ref}
+      aria-label={t('result.title')}
+      data-testid="result"
+      className="scroll-mt-16 rounded-lg border border-gray-200 p-4"
+    >
+      <h2 className="text-base font-medium text-gray-600">{t('result.title')}</h2>
+      <p className="mt-1 text-gray-900" data-testid="dose">
+        <span className="text-6xl font-bold text-blue-700">{r.dose}</span>
+        <span className="ml-2 text-2xl font-bold text-blue-700">{t('unit.u')}</span>
+      </p>
+
+      <h3 className="mt-4 text-base font-medium text-gray-800">{t('result.breakdown')}</h3>
+      <dl className="mt-2 divide-y divide-gray-100 border-y border-gray-100">
+        {rows.map((row) => (
+          <div key={row.label} className="py-2">
+            <dt className="text-sm text-gray-600">{row.label}</dt>
+            <dd className="text-base text-gray-900">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {r.warnings.length > 0 && (
+        <ul className="mt-4 space-y-2" aria-label={t('result.warnings')}>
+          {r.warnings.map((code) => (
+            <li
+              key={code}
+              className={`rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-900 ${
+                LIMIT_WARNINGS.has(code) ? 'font-semibold' : ''
+              }`}
+            >
+              {warningText(code)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-4 text-sm text-gray-600">{t('result.disclaimer')}</p>
+    </section>
+  )
+}

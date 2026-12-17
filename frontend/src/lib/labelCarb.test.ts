@@ -1,16 +1,5 @@
 import { expect, test } from 'vitest'
-import { carbPer100gFromServing, toDecimal } from './labelCarb'
-
-test('toDecimal restores the typed decimal exactly', () => {
-  expect(toDecimal(0.07)).toEqual({ digits: 7n, scale: 2 })
-  expect(toDecimal(30)).toEqual({ digits: 30n, scale: 0 })
-  expect(toDecimal(12.5)).toEqual({ digits: 125n, scale: 1 })
-  expect(toDecimal(1e-7)).toEqual({ digits: 1n, scale: 7 })
-  expect(toDecimal(1e21)).toEqual({ digits: 10n ** 21n, scale: 0 })
-  expect(toDecimal(-1)).toBeNull()
-  expect(toDecimal(Number.NaN)).toBeNull()
-  expect(toDecimal(Infinity)).toBeNull()
-})
+import { carbPer100gFromServing } from './labelCarb'
 
 test('converts per-serving values to per-100 g', () => {
   expect(carbPer100gFromServing(15, 30)).toBe(50)

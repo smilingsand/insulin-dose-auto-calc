@@ -12,6 +12,7 @@ interface Props {
   required?: boolean
   error?: string // 错误码，显示为 error.<CODE>
   hint?: string // 额外的说明文字（已翻译）
+  invalid?: boolean // 由外部显示错误（例如低血糖的醒目提示）时，只把输入框标红
 }
 
 // 允许范围提示文字（范围来自 params.json）
@@ -22,7 +23,7 @@ export function RangeHint({ rangeKey }: { rangeKey: RangeKey }) {
 }
 
 // 文字输入 + 本地草稿（允许输入过程中出现 "5."）；输入合法数字时回调数字，否则回调 null
-export default function NumberField({ label, unit, value, onChange, rangeKey, required, error, hint }: Props) {
+export default function NumberField({ label, unit, value, onChange, rangeKey, required, error, hint, invalid }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const [draft, setDraft] = useState(value === null ? '' : String(value))
@@ -46,13 +47,13 @@ export default function NumberField({ label, unit, value, onChange, rangeKey, re
           inputMode="decimal"
           autoComplete="off"
           value={draft}
-          aria-invalid={code !== null}
+          aria-invalid={code !== null || invalid === true}
           onChange={(e) => {
             setDraft(e.target.value)
             onChange(parseNumber(e.target.value))
           }}
           onBlur={() => setTouched(true)}
-          className={`min-h-11 w-full rounded-lg border px-3 text-base ${code ? 'border-red-500' : 'border-gray-300'}`}
+          className={`min-h-11 w-full rounded-lg border px-3 text-base ${code || invalid ? 'border-red-500' : 'border-gray-300'}`}
         />
         <span className="w-24 shrink-0 text-base text-gray-600">{unit}</span>
       </div>

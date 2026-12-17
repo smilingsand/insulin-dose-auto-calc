@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApiError, calculateDose } from '../api/client'
 import FoodSearch from '../components/FoodSearch'
+import IcrToggle from '../components/IcrToggle'
 import LabelInput from '../components/LabelInput'
+import NumberField from '../components/NumberField'
+import ResultCard from '../components/ResultCard'
 import SelectedFoodCard from '../components/SelectedFoodCard'
+import { buildCalculateRequest, validateBg, validateWeight } from '../lib/calcRequest'
+import { BG_HYPO_BELOW } from '../params'
 import { useSettings } from '../state/SettingsContext'
 import type { Meal } from '../state/useMeal'
-import { mealItemFromHit } from '../types/food'
+import { mealItemFromHit, type CalculateRequest, type CalculateResponse, type IcrMode } from '../types/food'
 
 interface Props {
   meal: Meal
@@ -14,12 +20,35 @@ interface Props {
 
 type Tab = 'search' | 'label' | 'photo'
 
-// 计算页：设置引导 + 食品标签页（Search、Label 可用；Photo 在 T13 做占位）+ 已选食品卡片。
-// 重量、血糖、强/弱、计算按钮和结果卡片在 T12。
+interface Outcome {
+  key: string // 发出请求时的输入快照；输入一变，旧结果就不再显示（避免看到与当前输入不符的剂量）
+  request: CalculateRequest
+  icrMode: IcrMode
+  response?: CalculateResponse
+  errorCode?: string
+  field?: string | null
+}
+
+// 后端错误的 field → 界面上的字段名（i18n key）
+const FIELD_LABELS: Record<string, string> = {
+  bg_mmol: 'calc.bg',
+  'items.0.weight_g': 'calc.weight',
+  'items.0.carb_per_100g': 'food.label.carbPer100g',
+  isf: 'settings.isf',
+  target_bg: 'settings.targetBg',
+  dose_min: 'settings.doseMin',
+  dose_max: 'settings.doseMax',
+}
+
+// 计算页（PRD 3.1）：设置引导 → 食品标签页 → 已选食品 → 重量 → 血糖 → 强/弱 → 计算 → 结果卡片。
+// 参数未完整设置时计算按钮不可用；血糖 < 4.0 只显示低血糖提示，不计算（PRD 2.5）。
 export default function CalculatePage({ meal, onGoSettings }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { settings, isComplete } = useSettings()
   const [tab, setTab] = useState<Tab>('search')
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  const resultRef = useRef<HTMLElement>(null)
   const item = meal.items[0]
 
   const tabs: { id: Tab; enabled: boolean }[] = [
@@ -27,6 +56,61 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
     { id: 'label', enabled: true },
     { id: 'photo', enabled: false },
   ]
+
+  const weightError = item ? validateWeight(item.weightG) : null
+  const bgError = validateBg(meal.bg)
+  const request = buildCalculateRequest(meal.items, meal.bg, meal.icrMode, settings, isComplete)
+  const requestKey = request ? JSON.stringify({ request, icrMode: meal.icrMode }) : null
+  const shown = outcome && outcome.key === requestKey ? outcome : null
+  const loading = pendingKey !== null && pendingKey === requestKey
+
+  const missingHint = !isComplete
+    ? null
+    : !item
+      ? 'calc.needFood'
+      : item.weightG === null
+        ? 'calc.needWeight'
+        : meal.bg === null
+          ? 'calc.needBg'
+          : null
+
+  // 新结果出来后滚动到结果卡片（ARCHITECTURE 5.4）
+  useEffect(() => {
+    if (outcome?.response) resultRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [outcome])
+
+  const onCalculate = () => {
+    if (!request || !requestKey) return
+    const key = requestKey
+    const snapshot = { key, request, icrMode: meal.icrMode }
+    setPendingKey(key)
+    calculateDose(request)
+      .then((response) => setOutcome({ ...snapshot, response }))
+      .catch((e: unknown) =>
+        setOutcome({
+          ...snapshot,
+          errorCode: e instanceof ApiError ? e.errorCode : 'UNKNOWN_ERROR',
+          field: e instanceof ApiError ? e.field : null,
+        }),
+      )
+      .finally(() => setPendingKey((k) => (k === key ? null : k)))
+  }
+
+  const hypo = bgError === 'BG_HYPO' || shown?.errorCode === 'BG_HYPO'
+  const errorMessage = (() => {
+    if (!shown?.errorCode || shown.errorCode === 'BG_HYPO') return null
+    const key = i18n.exists(`error.${shown.errorCode}`) ? `error.${shown.errorCode}` : 'error.UNKNOWN_ERROR'
+    const message = t(key)
+    const fieldKey =
+      shown.field === 'icr'
+        ? shown.icrMode === 'strong'
+          ? 'settings.icrStrong'
+          : 'settings.icrWeak'
+        : shown.field
+          ? FIELD_LABELS[shown.field]
+          : undefined
+    return fieldKey ? t('calc.errorField', { field: t(fieldKey), message }) : message
+  })()
 
   return (
     <div className="space-y-4">
@@ -62,7 +146,19 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       </div>
 
       {item ? (
-        <SelectedFoodCard item={item} onClear={meal.clearItems} />
+        <>
+          <SelectedFoodCard item={item} onClear={meal.clearItems} />
+          <NumberField
+            key={meal.selection}
+            label={t('calc.weight')}
+            unit={t('unit.g')}
+            value={item.weightG}
+            onChange={(v) => meal.setItemWeight(0, v)}
+            rangeKey="weight_g"
+            hint={t('calc.weightHint')}
+            error={weightError ?? undefined}
+          />
+        </>
       ) : tab === 'search' ? (
         <FoodSearch
           datasetId={settings.datasetId}
@@ -70,6 +166,49 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         />
       ) : (
         tab === 'label' && <LabelInput onSubmit={meal.selectItem} />
+      )}
+
+      <NumberField
+        label={t('calc.bg')}
+        unit={t('unit.mmolL')}
+        value={meal.bg}
+        onChange={meal.setBg}
+        rangeKey="bg_mmol"
+        error={bgError === 'VALUE_OUT_OF_RANGE' ? bgError : undefined}
+        invalid={bgError === 'BG_HYPO'}
+      />
+      {hypo && (
+        <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-base font-semibold text-red-700">
+          {t('error.BG_HYPO', { threshold: BG_HYPO_BELOW.toFixed(1) })}
+        </div>
+      )}
+
+      <IcrToggle
+        mode={meal.icrMode}
+        values={{ strong: settings.icrStrong, weak: settings.icrWeak }}
+        onChange={meal.setIcrMode}
+      />
+
+      <div>
+        <button
+          type="button"
+          disabled={!request || loading}
+          onClick={onCalculate}
+          className="min-h-12 w-full rounded-lg bg-blue-700 px-4 text-lg font-semibold text-white disabled:bg-gray-300 disabled:text-gray-600"
+        >
+          {loading ? t('calc.calculating') : t('calc.calculate')}
+        </button>
+        {missingHint && <p className="mt-1 text-sm text-gray-600">{t(missingHint)}</p>}
+      </div>
+
+      {errorMessage && (
+        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-base text-red-700">
+          {errorMessage}
+        </p>
+      )}
+
+      {shown?.response && (
+        <ResultCard ref={resultRef} request={shown.request} response={shown.response} icrMode={shown.icrMode} />
       )}
     </div>
   )

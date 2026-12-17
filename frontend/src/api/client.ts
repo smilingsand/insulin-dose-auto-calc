@@ -1,5 +1,5 @@
 // 所有后端调用集中在这里
-import type { SearchResponse } from '../types/food'
+import type { CalculateRequest, CalculateResponse, SearchResponse } from '../types/food'
 
 export interface HealthResponse {
   status: string
@@ -46,4 +46,12 @@ export function fetchHealth(): Promise<HealthResponse> {
 export function searchFoods(dataset: string, q: string, signal?: AbortSignal): Promise<SearchResponse> {
   const params = new URLSearchParams({ dataset, q })
   return request<SearchResponse>(`/api/foods/search?${params}`, { signal })
+}
+
+export function calculateDose(body: CalculateRequest): Promise<CalculateResponse> {
+  return request<CalculateResponse>('/api/calculate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }

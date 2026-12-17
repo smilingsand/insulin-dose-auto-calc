@@ -62,3 +62,31 @@ export function mealItemFromHit(dataset: string, hit: FoodHit): MealItem {
     weightG: null,
   }
 }
+
+// 强/弱：决定用设置里的 ICR(强) 还是 ICR(弱)（PRD 2.2）；后端不关心强/弱，只收 icr 数值
+export type IcrMode = 'strong' | 'weak'
+
+// POST /api/calculate（ARCHITECTURE 4.5）
+export type CalculateItemRequest =
+  | { source: 'database'; dataset: string; food_id: string; weight_g: number }
+  | { source: 'label'; carb_per_100g: number; weight_g: number; name?: string }
+
+export interface CalculateRequest {
+  items: CalculateItemRequest[]
+  bg_mmol: number
+  icr: number
+  isf: number
+  target_bg: number
+  dose_min: number | null
+  dose_max: number | null
+}
+
+export interface CalculateResponse {
+  items: { carb_per_100g: number; weight_g: number; carb_g: number }[]
+  total_carb_g: number
+  meal_part: number
+  correction_part: number
+  raw_dose: number
+  dose: number
+  warnings: string[]
+}
