@@ -1,0 +1,31 @@
+[project]
+name = "insulin-dose-auto-calc"
+version = "0.1.0"
+description = "Mealtime insulin dose calculator"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "pydantic>=2",
+    "rapidfuzz",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+    "ruff",
+    "uvicorn",
+    "openpyxl",
+    "pandas",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["."]

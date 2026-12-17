@@ -1,0 +1,12 @@
+{
+  "name": "insulin-dose-auto-calc",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:api": "uv run uvicorn backend.app.main:app --reload --port 8000",
+    "build": "npm --prefix frontend run build",
+    "lint": "uv run ruff check && npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "test": "uv run pytest && npm --prefix frontend run test"
+  }
+}

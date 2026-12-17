@@ -40,3 +40,7 @@ progress.md
 # Persistent project-control records are intentionally versioned after migration.
 !proj-info/
 !proj-info/**/*.md
+
+# build / env
+.venv/
+dist/
