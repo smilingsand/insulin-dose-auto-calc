@@ -48,7 +48,8 @@ test('case #1: full flow sends the right request and shows dose, breakdown and d
   const fetchMock = mockCalculate(resp({}))
   render(<App />)
   await fillMeal('100', '60', '8.0')
-  expect(screen.getByRole('button', { name: 'Strong 10' })).toHaveAttribute('aria-pressed', 'true') // 默认"强"
+  expect(screen.getByRole('combobox', { name: 'ICR' })).toHaveDisplayValue('Strong 10') // 默认"强"
+  expect(screen.getByTestId('carb-computed')).toHaveTextContent('60') // 60 g × 100 g ÷ 100
   await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
 
   const [url, init] = fetchMock.mock.calls[0]
@@ -72,7 +73,7 @@ test('weak mode sends ICR(weak)', async () => {
   const fetchMock = mockCalculate(resp({ meal_part: 4, raw_dose: 5, dose: 5 }))
   render(<App />)
   await fillMeal('100', '60', '8')
-  await userEvent.click(screen.getByRole('button', { name: 'Weak 15' }))
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'ICR' }), 'Weak 15')
   await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
   expect(JSON.parse(fetchMock.mock.calls[0][1].body).icr).toBe(15)
   expect(await screen.findByTestId('result')).toHaveTextContent('ICR (Weak)')
@@ -163,7 +164,7 @@ test('changing any input hides the old result', async () => {
   await screen.findByTestId('result')
   await userEvent.type(screen.getByLabelText('Current blood glucose'), '5')
   expect(screen.queryByTestId('result')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Weak 15' }))
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'ICR' }), 'Weak 15')
   expect(screen.queryByTestId('result')).not.toBeInTheDocument()
 })
 
@@ -195,4 +196,26 @@ test('weight is cleared when another food is chosen; blood glucose is kept', asy
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
   expect(screen.getByLabelText('Weight')).toHaveValue('')
   expect(screen.getByLabelText('Current blood glucose')).toHaveValue('8')
+})
+
+test('carbohydrate next to the weight is computed exactly from the weight and shown in grams', async () => {
+  saveSettings()
+  render(<App />)
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '28.1')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  const carb = screen.getByTestId('carb-computed')
+  expect(carb).toHaveTextContent('—') // 还没填重量
+  await userEvent.type(screen.getByLabelText('Weight'), '150')
+  expect(carb).toHaveTextContent('≈42.2') // 150 × 28.1 ÷ 100 = 42.15，显示 1 位小数
+  expect(carb.parentElement).toHaveTextContent('g')
+  await userEvent.clear(screen.getByLabelText('Weight'))
+  expect(carb).toHaveTextContent('—')
+})
+
+test('ICR dropdown lists strong and weak with their values', async () => {
+  saveSettings()
+  render(<App />)
+  const select = screen.getByRole('combobox', { name: 'ICR' })
+  expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Strong 10', 'Weak 15'])
 })

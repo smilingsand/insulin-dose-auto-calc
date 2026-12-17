@@ -91,6 +91,7 @@
   "food.label.use": "使用此食品",
   "calc.weight": "重量",
   "calc.weightHint": "只算可食部分。",
+  "calc.carb": "碳水化合物",
   "calc.bg": "当前血糖",
   "calc.icr.title": "ICR",
   "calc.icr.option": "{{mode}} {{value}}",

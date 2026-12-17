@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, calculateDose } from '../api/client'
 import FoodSearch from '../components/FoodSearch'
-import IcrToggle from '../components/IcrToggle'
+import CarbOutput from '../components/CarbOutput'
+import IcrSelect from '../components/IcrSelect'
 import LabelInput from '../components/LabelInput'
 import NumberField from '../components/NumberField'
 import PhotoPlaceholder from '../components/PhotoPlaceholder'
@@ -149,16 +150,20 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       {item ? (
         <>
           <SelectedFoodCard item={item} onClear={meal.clearItems} visibleNutrients={settings.visibleNutrients} />
-          <NumberField
-            key={meal.selection}
-            label={t('calc.weight')}
-            unit={t('unit.g')}
-            value={item.weightG}
-            onChange={(v) => meal.setItemWeight(0, v)}
-            rangeKey="weight_g"
-            hint={t('calc.weightHint')}
-            error={weightError ?? undefined}
-          />
+          <div className="grid grid-cols-2 items-start gap-3">
+            <NumberField
+              key={meal.selection}
+              label={t('calc.weight')}
+              unit={t('unit.g')}
+              value={item.weightG}
+              onChange={(v) => meal.setItemWeight(0, v)}
+              rangeKey="weight_g"
+              hint={t('calc.weightHint')}
+              error={weightError ?? undefined}
+              compact
+            />
+            <CarbOutput carbPer100g={item.carbPer100g} weightG={item.weightG} />
+          </div>
         </>
       ) : tab === 'search' ? (
         <FoodSearch
@@ -169,26 +174,28 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         tab === 'label' && <LabelInput onSubmit={meal.selectItem} />
       )}
 
-      <NumberField
-        label={t('calc.bg')}
-        unit={t('unit.mmolL')}
-        value={meal.bg}
-        onChange={meal.setBg}
-        rangeKey="bg_mmol"
-        error={bgError === 'VALUE_OUT_OF_RANGE' ? bgError : undefined}
-        invalid={bgError === 'BG_HYPO'}
-      />
+      <div className="grid grid-cols-2 items-start gap-3">
+        <NumberField
+          label={t('calc.bg')}
+          unit={t('unit.mmolL')}
+          value={meal.bg}
+          onChange={meal.setBg}
+          rangeKey="bg_mmol"
+          error={bgError === 'VALUE_OUT_OF_RANGE' ? bgError : undefined}
+          invalid={bgError === 'BG_HYPO'}
+          compact
+        />
+        <IcrSelect
+          mode={meal.icrMode}
+          values={{ strong: settings.icrStrong, weak: settings.icrWeak }}
+          onChange={meal.setIcrMode}
+        />
+      </div>
       {hypo && (
         <div role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-base font-semibold text-red-700">
           {t('error.BG_HYPO', { threshold: BG_HYPO_BELOW.toFixed(1) })}
         </div>
       )}
-
-      <IcrToggle
-        mode={meal.icrMode}
-        values={{ strong: settings.icrStrong, weak: settings.icrWeak }}
-        onChange={meal.setIcrMode}
-      />
 
       <div>
         <button

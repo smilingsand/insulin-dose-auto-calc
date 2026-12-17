@@ -91,6 +91,7 @@
   "food.label.use": "Use this food",
   "calc.weight": "Weight",
   "calc.weightHint": "Edible part only.",
+  "calc.carb": "Carbohydrate",
   "calc.bg": "Current blood glucose",
   "calc.icr.title": "ICR",
   "calc.icr.option": "{{mode}} {{value}}",
