@@ -1,0 +1,9 @@
+{
+  "common.appTitle": "Mealtime Insulin Dose",
+  "common.language": "Language",
+  "common.loading": "Loading…",
+  "common.apiOk": "API: {{status}}",
+  "common.apiError": "API error: {{message}}",
+  "lang.en": "English",
+  "lang.zh": "中文"
+}

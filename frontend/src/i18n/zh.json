@@ -1,0 +1,9 @@
+{
+  "common.appTitle": "餐时胰岛素剂量",
+  "common.language": "语言",
+  "common.loading": "加载中…",
+  "common.apiOk": "接口：{{status}}",
+  "common.apiError": "接口错误：{{message}}",
+  "lang.en": "English",
+  "lang.zh": "中文"
+}
