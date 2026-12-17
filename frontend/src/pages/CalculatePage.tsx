@@ -148,7 +148,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
 
       {item ? (
         <>
-          <SelectedFoodCard item={item} onClear={meal.clearItems} />
+          <SelectedFoodCard item={item} onClear={meal.clearItems} visibleNutrients={settings.visibleNutrients} />
           <NumberField
             key={meal.selection}
             label={t('calc.weight')}

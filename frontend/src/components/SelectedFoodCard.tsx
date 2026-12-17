@@ -2,15 +2,18 @@ import { useTranslation } from 'react-i18next'
 import type { Language } from '../i18n'
 import { displayFoodName } from '../lib/foodName'
 import { formatNumber } from '../lib/format'
+import type { NutrientKey } from '../nutrients'
 import type { MealItem } from '../types/food'
+import NutritionTable from './NutritionTable'
 
 interface Props {
   item: MealItem
   onClear: () => void
+  visibleNutrients?: NutrientKey[]
 }
 
-// 已选食品卡片（浅蓝底）：名称、每 100g 碳水、糖醇提示、清除重选
-export default function SelectedFoodCard({ item, onClear }: Props) {
+// 已选食品卡片（浅蓝底）：名称、每 100g 碳水、营养信息（设置中勾选的字段）、糖醇提示、清除重选
+export default function SelectedFoodCard({ item, onClear, visibleNutrients = [] }: Props) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as Language
   const name =
@@ -42,6 +45,9 @@ export default function SelectedFoodCard({ item, onClear }: Props) {
           {t('food.change')}
         </button>
       </div>
+      {item.source === 'database' && (
+        <NutritionTable nutrients={item.nutrients} keys={visibleNutrients} weightG={item.weightG} />
+      )}
       {item.source === 'database' && item.sugarAlcohol && (
         <p role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
           {t('warning.CARB_SUGAR_ALCOHOL')}
