@@ -49,6 +49,7 @@
   "food.tab.search": "Search",
   "food.tab.label": "Label",
   "food.tab.photo": "Photo",
+  "food.photo.comingSoon": "Coming soon",
   "food.searchLabel": "Food name",
   "food.searchPlaceholder": "Type a food name",
   "food.noResults": "No matching foods.",

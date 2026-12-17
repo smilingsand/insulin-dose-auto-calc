@@ -5,6 +5,7 @@ import FoodSearch from '../components/FoodSearch'
 import IcrToggle from '../components/IcrToggle'
 import LabelInput from '../components/LabelInput'
 import NumberField from '../components/NumberField'
+import PhotoPlaceholder from '../components/PhotoPlaceholder'
 import ResultCard from '../components/ResultCard'
 import SelectedFoodCard from '../components/SelectedFoodCard'
 import { buildCalculateRequest, validateBg, validateWeight } from '../lib/calcRequest'
@@ -140,7 +141,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
               tab === id ? 'bg-white font-medium text-blue-700 shadow-sm' : 'text-gray-600'
             } disabled:text-gray-400`}
           >
-            {t(`food.tab.${id}`)}
+            {id === 'photo' ? <PhotoPlaceholder /> : t(`food.tab.${id}`)}
           </button>
         ))}
       </div>
