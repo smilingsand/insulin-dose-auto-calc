@@ -1,9 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 router = APIRouter()
 
 
 @router.get("/health")
-def health() -> dict:
-    # T04 起会补充已加载的数据集及条目数
-    return {"status": "ok", "datasets": {}}
+def health(request: Request) -> dict:
+    return {
+        "status": "ok",
+        "datasets": {did: len(ds.items) for did, ds in request.app.state.datasets.items()},
+    }
