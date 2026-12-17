@@ -4,14 +4,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
-*.egg-info/
-build/
-
-# Node (the frontend also has its own frontend/.gitignore)
-node_modules/
-dist/
-*.tsbuildinfo
-coverage/
 
 # Secrets and local config (never commit; Vercel/GitHub tokens live in their dashboards)
 .env
@@ -36,4 +28,6 @@ desktop.ini
 .claude/
 CLAUDE.md
 proj-info/
-docs/
+
+# Source data: only data/processed/ is used at runtime; raw Excel files are not uploaded
+data/raw/

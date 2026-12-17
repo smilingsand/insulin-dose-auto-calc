@@ -3,7 +3,7 @@
 Usage:
     uv run python scripts/export_doctor_tables.py [xlsx_path]
 
-Default source: docs/Mealtime_Insulin_Dose_Tables_Claude.xlsx (docs/ is gitignored,
+Default source: proj-info/docs/Mealtime_Insulin_Dose_Tables_Claude.xlsx (proj-info/ is gitignored,
 so the fixture JSON is what the tests use). Sheets "表1-Strong" and "表2-Weak":
 row 3 holds carb columns, column A holds blood glucose rows, cells are units.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SRC = ROOT / "docs" / "Mealtime_Insulin_Dose_Tables_Claude.xlsx"
+DEFAULT_SRC = ROOT / "proj-info" / "docs" / "Mealtime_Insulin_Dose_Tables_Claude.xlsx"
 OUT = ROOT / "backend" / "tests" / "fixtures" / "doctor_tables.json"
 
 SHEETS = {"strong": ("表1-Strong", 5), "weak": ("表2-Weak", 7)}
