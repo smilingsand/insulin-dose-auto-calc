@@ -184,12 +184,11 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
             ) : (
               <NumberField
                 key={meal.selection}
-                label={t('calc.weight')}
+                label={t('calc.weightLabel')}
                 unit={t('unit.g')}
                 value={item.weightG}
                 onChange={(v) => meal.setItemWeight(0, v)}
                 rangeKey="weight_g"
-                hint={t('calc.weightHint')}
                 error={weightError ?? undefined}
                 compact
               />

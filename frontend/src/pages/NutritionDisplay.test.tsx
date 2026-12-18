@@ -50,7 +50,7 @@ test('shows per-100g values, kcal next to kJ, and "No data" for missing values',
 test('after entering the weight, shows values scaled to that weight', async () => {
   setup(['energy_kj', 'protein_g', 'fiber_g'])
   const card = await pickFood()
-  await userEvent.type(screen.getByLabelText('Weight'), '150')
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '150')
   const table = within(card).getByTestId('nutrition')
   expect(within(table).getByText('For 150 g')).toBeInTheDocument()
   expect(within(table).getByRole('row', { name: /Energy/ })).toHaveTextContent('768 kJ≈184 kcal')

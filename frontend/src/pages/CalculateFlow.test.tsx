@@ -33,7 +33,7 @@ async function fillMeal(per100: string, weight: string, bg: string) {
   await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
   await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), per100)
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
-  await userEvent.type(screen.getByLabelText('Weight'), weight)
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), weight)
   await userEvent.type(screen.getByLabelText('Current blood glucose'), bg)
 }
 
@@ -151,7 +151,7 @@ test('shows what is still missing', async () => {
   await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '50')
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
   expect(screen.getByText('Enter the weight of the food.')).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Weight'), '100')
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '100')
   expect(screen.getByText('Enter your current blood glucose.')).toBeInTheDocument()
 })
 
@@ -194,7 +194,7 @@ test('weight is cleared when another food is chosen; blood glucose is kept', asy
   await userEvent.click(screen.getByRole('button', { name: 'Change' }))
   await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '20')
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
-  expect(screen.getByLabelText('Weight')).toHaveValue('')
+  expect(screen.getByLabelText('Weight (edible part only)')).toHaveValue('')
   expect(screen.getByLabelText('Current blood glucose')).toHaveValue('8')
 })
 
@@ -206,10 +206,10 @@ test('carbohydrate next to the weight is computed exactly from the weight and sh
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
   const carb = screen.getByTestId('carb-computed')
   expect(carb).toHaveTextContent('—') // 还没填重量
-  await userEvent.type(screen.getByLabelText('Weight'), '150')
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '150')
   expect(carb).toHaveTextContent('≈42.2') // 150 × 28.1 ÷ 100 = 42.15，显示 1 位小数
   expect(carb.parentElement).toHaveTextContent('g')
-  await userEvent.clear(screen.getByLabelText('Weight'))
+  await userEvent.clear(screen.getByLabelText('Weight (edible part only)'))
   expect(carb).toHaveTextContent('—')
 })
 
