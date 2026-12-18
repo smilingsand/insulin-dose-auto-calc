@@ -83,7 +83,7 @@ test('settings are saved and survive a remount (page refresh)', async () => {
   await userEvent.type(screen.getByLabelText(/ICR \(weak\)/), '15')
   await userEvent.type(screen.getByLabelText(/^ISF/), '2')
   await userEvent.type(screen.getByLabelText(/Target blood glucose/), '6')
-  await userEvent.click(screen.getByLabelText('China food composition table'))
+  await userEvent.click(screen.getByLabelText('China food composition table (Chinese Nutrition Society)'))
   await userEvent.click(screen.getByLabelText('Sodium'))
   expect(stored()).toMatchObject({ version: 1, icrStrong: 10, icrWeak: 15, isf: 2, targetBg: 6, datasetId: 'cn_food', visibleNutrients: ['sodium_mg'] })
   expect(screen.queryByRole('status')).not.toBeInTheDocument() // 已完整，不再提示
@@ -91,7 +91,7 @@ test('settings are saved and survive a remount (page refresh)', async () => {
   unmount()
   render(<App />) // 相当于刷新页面：状态从 localStorage 恢复
   expect(screen.getByLabelText(/ICR \(strong\)/)).toHaveValue('10')
-  expect(screen.getByLabelText('China food composition table')).toBeChecked()
+  expect(screen.getByLabelText('China food composition table (Chinese Nutrition Society)')).toBeChecked()
   expect(screen.getByLabelText('Sodium')).toBeChecked()
 })
 

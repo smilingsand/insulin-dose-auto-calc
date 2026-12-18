@@ -13,7 +13,7 @@
   "unit.mmolLPerU": "mmol/L/U",
   "unit.u": "U",
   "dataset.ausnut2023": "AUSNUT 2023 (Australia)",
-  "dataset.cn_food": "China food composition table",
+  "dataset.cn_food": "China food composition table (Chinese Nutrition Society)",
   "nutrient.energy_kj": "Energy",
   "nutrient.protein_g": "Protein",
   "nutrient.fat_g": "Fat",

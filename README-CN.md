@@ -71,7 +71,7 @@ npm run dev         # 终端 2：前端，然后浏览器打开 http://localhost
 ## 数据来源
 
 - AUSNUT 2023：澳大利亚食品标准局（FSANZ）发布的食品营养成分数据(https://www.foodstandards.gov.au/science-data/food-nutrient-databases/ausnut/data-files?utm_source=chatgpt.com) 。
-- 中国食物成分表：中国营养协会的食物成分数据 (https://nlc.chinanutri.cn/fq) 。
+- 中国食物成分表：中国营养学会的食物成分数据 (https://nlc.chinanutri.cn/fq) 。
 - 食品名称的另一种语言由 AI 翻译，可能有个别不准确，不影响碳水数值。
 - 原始表格不随仓库提供。碳水的取值口径见《计算原理与安全规则》第 4 节。
 
