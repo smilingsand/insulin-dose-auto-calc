@@ -3,17 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { formatNumber } from '../lib/format'
 
 interface Props {
+  labelClassName?: string // 与相邻栏的标签等高对齐用
   carbG: number | null // 见 lib/mealCarb.ts：重量 × 每100g碳水 ÷ 100，或 份数 × 每份碳水（十进制精确相乘）
 }
 
 // 算出的碳水（只读，仅用于核对），显示 1 位小数（PRD 2.1）。剂量计算仍由后端完成。未填时显示 "—"。
-export default function CarbOutput({ carbG }: Props) {
+export default function CarbOutput({ carbG, labelClassName = '' }: Props) {
   const { t } = useTranslation()
   const labelId = useId()
   const carb = carbG
   return (
     <div>
-      <p id={labelId} className="mb-1 text-base font-medium text-gray-800">
+      <p id={labelId} className={`mb-1 text-base font-medium text-gray-800 ${labelClassName}`}>
         {t('calc.carb')}
       </p>
       <div className="flex items-center gap-2">

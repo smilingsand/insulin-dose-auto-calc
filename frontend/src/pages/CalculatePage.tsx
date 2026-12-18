@@ -34,6 +34,9 @@ interface Outcome {
 }
 
 // 后端错误的 field → 界面上的字段名（i18n key）
+// 手机宽度下，“重量（只算可食部分）”可能占两行；两栏的标签都预留两行高度，让输入框对齐
+const WEIGHT_ROW_LABEL = 'max-[420px]:min-h-12'
+
 const FIELD_LABELS: Record<string, string> = {
   bg_mmol: 'calc.bg',
   'items.0.weight_g': 'calc.weight',
@@ -191,9 +194,10 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
                 rangeKey="weight_g"
                 error={weightError ?? undefined}
                 compact
+                labelClassName={WEIGHT_ROW_LABEL}
               />
             )}
-            <CarbOutput carbG={itemCarbG(item)} />
+            <CarbOutput carbG={itemCarbG(item)} labelClassName={byServings ? '' : WEIGHT_ROW_LABEL} />
           </div>
         </>
       ) : tab === 'search' ? (
