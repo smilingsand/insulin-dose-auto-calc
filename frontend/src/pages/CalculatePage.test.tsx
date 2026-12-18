@@ -7,7 +7,7 @@ import type { FoodHit, SearchResponse } from '../types/food'
 
 const hit = (over: Partial<FoodHit>): FoodHit => ({
   id: 'F1', name_en: 'Rice, white, boiled', name_zh: '白米饭（煮）', category: null, aliases: [],
-  carb_per_100g: 28.1, sugar_alcohol_flag: false, nutrients: {}, score: 95, match: 'substring', ...over,
+  carb_per_100g: 28.1, sugar_alcohol_flag: false, fiber_unknown_flag: false, nutrients: {}, score: 95, match: 'substring', ...over,
 })
 
 function mockSearch(resp: SearchResponse) {
@@ -58,6 +58,15 @@ test('too-many-results hint and sugar-alcohol notice', async () => {
   expect(await screen.findByText(/Type more to narrow/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: /Celery/ }))
   expect(within(screen.getByTestId('selected-food')).getByText(/sugar alcohols/)).toBeInTheDocument()
+})
+
+test('fibre-unknown notice shown on selected food card', async () => {
+  saveCompleteSettings()
+  mockSearch({ items: [hit({ id: '259', name_en: 'Wheat flour', name_zh: null, fiber_unknown_flag: true })], match_count: 1, warnings: [] })
+  render(<App />)
+  await userEvent.type(screen.getByLabelText('Food name'), 'w')
+  await userEvent.click(await screen.findByRole('button', { name: /Wheat flour/ }))
+  expect(within(screen.getByTestId('selected-food')).getByText(/no dietary fibre data/)).toBeInTheDocument()
 })
 
 test('shows no-results and server error messages', async () => {

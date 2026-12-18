@@ -16,6 +16,7 @@ from backend.app.validation import validate_calculate_request
 router = APIRouter()
 
 CARB_SUGAR_ALCOHOL = "CARB_SUGAR_ALCOHOL"
+CARB_FIBER_UNKNOWN = "CARB_FIBER_UNKNOWN"
 
 
 @router.post("/calculate")
@@ -32,6 +33,8 @@ def calculate(request: Request, req: CalculateRequest) -> CalculateResponse:
             carb_per_100g = food.carb_per_100g  # 不信任前端传值
             if food.sugar_alcohol_flag and CARB_SUGAR_ALCOHOL not in data_warnings:
                 data_warnings.append(CARB_SUGAR_ALCOHOL)
+            if food.fiber_unknown_flag and CARB_FIBER_UNKNOWN not in data_warnings:
+                data_warnings.append(CARB_FIBER_UNKNOWN)
         else:
             carb_per_100g = item.carb_per_100g
         carb = carbs_from_weight(item.weight_g, carb_per_100g)

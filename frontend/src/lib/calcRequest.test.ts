@@ -8,7 +8,7 @@ const settings: Settings = { ...initialSettings(), icrStrong: 10, icrWeak: 15, i
 
 const dbItem: MealItem = {
   source: 'database', dataset: 'ausnut2023', foodId: '02A10101', displayName: { nameEn: 'Rice', nameZh: null },
-  category: null, carbPer100g: 28.1, sugarAlcohol: false, nutrients: {}, weightG: 150,
+  category: null, carbPer100g: 28.1, sugarAlcohol: false, fiberUnknown: false, nutrients: {}, weightG: 150,
 }
 const labelItem: MealItem = { source: 'label', name: 'Bar', carbPer100g: 100 / 3, perServing: { weightG: 30, carbG: 10 }, weightG: 60 }
 

@@ -7,7 +7,7 @@ import type { FoodHit } from '../types/food'
 
 const hit: FoodHit = {
   id: 'F1', name_en: 'Rice, white, boiled', name_zh: '白米饭（煮）', category: null, aliases: [],
-  carb_per_100g: 28.1, sugar_alcohol_flag: false, score: 95, match: 'substring',
+  carb_per_100g: 28.1, sugar_alcohol_flag: false, fiber_unknown_flag: false, score: 95, match: 'substring',
   nutrients: { energy_kj: 512, protein_g: 2.7, fat_g: 0.3, carb_g: 28.1, fiber_g: null, sodium_mg: 1 },
 }
 

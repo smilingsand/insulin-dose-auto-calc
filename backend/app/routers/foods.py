@@ -23,6 +23,7 @@ def food_out(item: FoodItem) -> dict:
         "aliases": list(item.aliases),
         "carb_per_100g": item.carb_per_100g,
         "sugar_alcohol_flag": item.sugar_alcohol_flag,
+        "fiber_unknown_flag": item.fiber_unknown_flag,
         "nutrients": dict(item.nutrients),
     }
 

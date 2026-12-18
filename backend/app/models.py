@@ -73,6 +73,7 @@ class FoodOut(BaseModel):
     aliases: list[str]
     carb_per_100g: float
     sugar_alcohol_flag: bool
+    fiber_unknown_flag: bool
     nutrients: dict[str, float | None]
 
 

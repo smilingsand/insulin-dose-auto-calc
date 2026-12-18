@@ -16,6 +16,7 @@ export interface FoodHit {
   aliases: string[]
   carb_per_100g: number
   sugar_alcohol_flag: boolean
+  fiber_unknown_flag: boolean
   nutrients: Nutrients
   score: number
   match: 'substring' | 'fuzzy'
@@ -37,6 +38,7 @@ export type MealItem =
       category: string | null
       carbPer100g: number
       sugarAlcohol: boolean
+      fiberUnknown: boolean
       nutrients: Nutrients
       weightG: number | null
     }
@@ -60,6 +62,7 @@ export function mealItemFromHit(dataset: string, hit: FoodHit): MealItem {
     category: hit.category,
     carbPer100g: hit.carb_per_100g,
     sugarAlcohol: hit.sugar_alcohol_flag,
+    fiberUnknown: hit.fiber_unknown_flag,
     nutrients: hit.nutrients,
     weightG: null,
   }

@@ -252,6 +252,7 @@ def build_ausnut(xlsx: Path, translations: Translations) -> tuple[list[dict], Re
                 "aliases": [],
                 "carb_per_100g": to_json_number(carb),
                 "sugar_alcohol_flag": flag,
+                "fiber_unknown_flag": False,
                 "nutrients": _nutrients(row, "ausnut_column", carb, report),
             }
         )
@@ -306,11 +307,14 @@ def build_cn(xlsx: Path, translations: Translations) -> tuple[list[dict], Report
                 "aliases": aliases,
                 "carb_per_100g": to_json_number(carb),
                 "sugar_alcohol_flag": False,
+                # 碳水是总碳水（含纤维），而该食品没有纤维数据、无法扣除：碳水可能偏高
+                "fiber_unknown_flag": fiber is None and carb_total > 0,
                 "nutrients": _nutrients(row, "cn_column", carb, report),
             }
         )
     _check_unique(items, xlsx.name)
     report.extra["fiber_deducted_count"] = fiber_deducted
+    report.extra["fiber_unknown_flag_count"] = sum(i["fiber_unknown_flag"] for i in items)
     report.extra["carb_floored_to_zero_count"] = floored_to_zero
     report.extra["items_with_aliases"] = sum(1 for i in items if i["aliases"])
     return items, report
@@ -424,7 +428,7 @@ def print_report(data: dict, report: Report, trans: dict) -> None:
     print(f"  source rows: {meta['source_rows']}  items: {n}  dropped: {meta['dropped_count']}")
     for d in report.dropped[:20]:
         print(f"    dropped {d['id']}: {d['reason']} {d['value'] if d['value'] else ''}")
-    for key in ("sugar_alcohol_flag_count", "fiber_deducted_count",
+    for key in ("sugar_alcohol_flag_count", "fiber_deducted_count", "fiber_unknown_flag_count",
                 "carb_floored_to_zero_count", "items_with_aliases"):
         if key in meta:
             print(f"  {key}: {meta[key]}")

@@ -53,6 +53,11 @@ export default function SelectedFoodCard({ item, onClear, visibleNutrients = [] 
           {t('warning.CARB_SUGAR_ALCOHOL')}
         </p>
       )}
+      {item.source === 'database' && item.fiberUnknown && (
+        <p role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
+          {t('warning.CARB_FIBER_UNKNOWN')}
+        </p>
+      )}
     </div>
   )
 }

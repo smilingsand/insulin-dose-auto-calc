@@ -227,6 +227,32 @@ def test_no_sugar_alcohol_warning_for_label_or_normal_food(client):
     assert "CARB_SUGAR_ALCOHOL" not in client.post("/api/calculate", json=body()).json()["warnings"]
 
 
+# ---------- 纤维缺失警告（中国表） ----------
+
+CN_FIBER_UNKNOWN_FOOD = ("cn_food", "259")  # 小麦粉(标准粉)：无纤维数据，碳水未扣纤维
+CN_FIBER_KNOWN_FOOD = ("cn_food", "284")  # 有纤维数据，已扣除
+
+
+def test_fiber_unknown_warning_and_flag(client):
+    data = client.post("/api/calculate", json=body([db_item(CN_FIBER_UNKNOWN_FOOD, 100)])).json()
+    assert "CARB_FIBER_UNKNOWN" in data["warnings"]
+    hit = client.get(f"/api/foods/{CN_FIBER_UNKNOWN_FOOD[0]}/{CN_FIBER_UNKNOWN_FOOD[1]}").json()
+    assert hit["fiber_unknown_flag"] is True
+
+
+def test_no_fiber_warning_when_fiber_known_or_other_dataset_or_label(client):
+    items = (
+        db_item(CN_FIBER_KNOWN_FOOD, 100),
+        db_item(NORMAL_FOOD, 100),
+        {"source": "label", "carb_per_100g": 20, "weight_g": 100},
+    )
+    for item in items:
+        warnings = client.post("/api/calculate", json=body([item])).json()["warnings"]
+        assert "CARB_FIBER_UNKNOWN" not in warnings
+    known = client.get(f"/api/foods/{CN_FIBER_KNOWN_FOOD[0]}/{CN_FIBER_KNOWN_FOOD[1]}").json()
+    assert known["fiber_unknown_flag"] is False
+
+
 # ---------- BG_HYPO 边界 ----------
 
 

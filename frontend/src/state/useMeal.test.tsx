@@ -5,7 +5,7 @@ import { useMeal } from './useMeal'
 
 const hit = (id: string): FoodHit => ({
   id, name_en: `Food ${id}`, name_zh: null, category: null, aliases: [], carb_per_100g: 10,
-  sugar_alcohol_flag: false, nutrients: {}, score: 95, match: 'substring',
+  sugar_alcohol_flag: false, fiber_unknown_flag: false, nutrients: {}, score: 95, match: 'substring',
 })
 
 test('selecting a food replaces the previous one (Phase 1: single item)', () => {

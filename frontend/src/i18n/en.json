@@ -63,6 +63,7 @@
   "food.labelFoodDefault": "Food from package label",
   "warning.SEARCH_TOO_MANY_RESULTS": "Many foods match. Type more to narrow the list.",
   "warning.CARB_SUGAR_ALCOHOL": "This food contains sugar alcohols, so its carbohydrate may be underestimated.",
+  "warning.CARB_FIBER_UNKNOWN": "This food has no dietary fibre data, so fibre was not subtracted from its carbohydrate. The carbohydrate may be overestimated and the dose too high. Consult your doctor.",
   "error.NETWORK_ERROR": "Cannot reach the server. Check your connection and try again.",
   "error.UNKNOWN_ERROR": "Something went wrong. Please try again.",
   "error.INVALID_REQUEST": "The request was invalid.",

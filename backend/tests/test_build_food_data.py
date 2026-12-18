@@ -216,6 +216,11 @@ def test_cn_build(raw_dir, tr_dir):
     assert items["303"]["carb_per_100g"] == 0
     assert data["meta"]["fiber_deducted_count"] == 2  # 259 and 303
     assert data["meta"]["carb_floored_to_zero_count"] == 1
+    # fiber_unknown_flag: no fibre data and carb > 0 (squid has carb 0 -> not flagged).
+    assert items["302"]["fiber_unknown_flag"] is False
+    assert items["259"]["fiber_unknown_flag"] is False  # fibre known and deducted
+    flagged = sum(i["fiber_unknown_flag"] for i in data["items"])
+    assert data["meta"]["fiber_unknown_flag_count"] == flagged
     assert all(i["sugar_alcohol_flag"] is False for i in data["items"])
     assert data["meta"]["carb_column"] == "碳水化合物 − 总膳食纤维"
 

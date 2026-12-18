@@ -16,6 +16,7 @@ class FoodItem:
     aliases: tuple[str, ...] = ()
     nutrients: Mapping[str, float | None] = field(default_factory=dict)  # 只用于展示
     sugar_alcohol_flag: bool = False
+    fiber_unknown_flag: bool = False  # 中国表：无纤维数据，碳水未扣纤维，可能偏高
 
 
 @dataclass
@@ -38,6 +39,7 @@ def load_dataset(dataset_id: str, path: Path) -> FoodDataset:
             aliases=tuple(r.get("aliases") or ()),
             nutrients=dict(r.get("nutrients") or {}),
             sugar_alcohol_flag=bool(r.get("sugar_alcohol_flag", False)),
+            fiber_unknown_flag=bool(r.get("fiber_unknown_flag", False)),
         )
         for r in raw["items"]
     ]
