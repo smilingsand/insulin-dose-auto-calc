@@ -13,6 +13,11 @@
 - 不用注册，没有账号，没有历史记录；你的设置只保存在自己的浏览器里。
 - 中文、英文界面可以随时切换。
 
+## 在线使用
+
+直接用浏览器打开：**<https://insulin-dose-auto-calc.vercel.app/>**（电脑、手机都可以，不需要安装）。
+第一次使用前，请先阅读[使用指南](docs/user-guide-CN.md)，并和医生确认设置页里的参数。
+
 ## 能做什么
 
 | 功能 | 说明 |
@@ -35,13 +40,19 @@
 | [使用指南](docs/user-guide-CN.md) | 所有使用者 | 第一次怎么设置、每餐怎么算、提示是什么意思、添加到手机主屏幕 |
 | [计算原理与安全规则](docs/how-it-works-CN.md) | 医生、家人、想弄清原理的人 | 公式、例子、安全限制、食品数据的口径、工具没有考虑的因素 |
 | [系统是怎么搭起来的](docs/architecture-CN.md) | 想了解系统结构的人 | 整体结构、文件夹、食品数据来源、参数文件、以后的扩展 |
-| [开发指南](docs/development-CN.md) | 想在自己电脑上运行或修改的人 | 环境要求、运行步骤、检查、常见修改 |
+| [开发指南](docs/development-CN.md) | 想在自己电脑上运行或修改的人 | 如何下载、环境要求、运行步骤、检查、常见修改 |
+| [部署指南](docs/deployment-CN.md) | 想把它放到互联网上的人 | 通过 GitHub 和 Vercel 免费发布，不需要密钥 |
 
 英文版文档文件名去掉 `-CN` 即可（例如 `docs/user-guide.md`）。
 
 ## 快速开始（在自己的电脑上运行）
 
-需要先安装 [uv](https://docs.astral.sh/uv/) 和 [Node.js](https://nodejs.org/)（LTS 版）。
+只是使用的话，打开上面的网址即可，不需要这一步。
+
+1. **下载代码**：在 [GitHub 项目页](https://github.com/smilingsand/insulin-dose-auto-calc) 点绿色的 **Code** 按钮，选 **Download ZIP** 下载压缩包并解压；
+   或者用 Git：`git clone https://github.com/smilingsand/insulin-dose-auto-calc.git`
+2. 安装 [uv](https://docs.astral.sh/uv/) 和 [Node.js](https://nodejs.org/)（LTS 版）。
+3. 在项目文件夹里打开终端，依次运行：
 
 ```
 uv sync
@@ -54,7 +65,7 @@ npm run dev         # 终端 2：前端，然后浏览器打开 http://localhost
 
 ## 技术栈（一句话）
 
-前端：React + TypeScript + Tailwind CSS；后端：Python + FastAPI；计划部署在 Vercel。
+前端：React + TypeScript + Tailwind CSS；后端：Python + FastAPI；部署在 Vercel（免费计划）。
 
 ## 数据来源
 

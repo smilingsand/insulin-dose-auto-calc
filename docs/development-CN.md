@@ -11,11 +11,26 @@
 | 浏览器 | Chrome、Edge、Safari 等常见浏览器的较新版本 |
 | **uv** | 管理后端环境的工具，官网：<https://docs.astral.sh/uv/>。它会**自动下载**项目需要的 Python（最低 3.12），不需要你先装 Python |
 | **Node.js**（选择 LTS 长期支持版） | 前端需要，官网：<https://nodejs.org/>。安装后自带 npm |
-| Git | 取得和提交代码 |
+| Git（可选） | 用 Git 下载和提交代码；只下载压缩包的话不需要 |
 
 不需要安装数据库，也不需要注册任何账号。
 
-## 2. 第一次运行
+## 2. 下载代码并第一次运行
+
+### 2.1 获取代码
+
+项目放在 GitHub：<https://github.com/smilingsand/insulin-dose-auto-calc>。两种方式任选其一：
+
+- **下载压缩包（不需要装 Git）**：打开上面的网址，点绿色的 **Code** 按钮，选 **Download ZIP**。下载后解压，得到一个文件夹，后面的命令都在这个文件夹里运行。
+- **用 Git 下载**：在终端里运行
+  ```
+  git clone https://github.com/smilingsand/insulin-dose-auto-calc.git
+  ```
+  然后进入下载好的文件夹 `insulin-dose-auto-calc`。以后想更新到最新版，在该文件夹里运行 `git pull`。
+
+> 提示：在文件夹里打开终端的方法——Windows 在文件夹空白处按住 Shift 点右键，选“在此处打开 PowerShell 窗口”（或“在终端中打开”）；macOS 在 Finder 里右键文件夹选“新建位于文件夹位置的终端窗口”。
+
+### 2.2 安装组件
 
 在项目根目录的终端里依次执行：
 
@@ -94,7 +109,7 @@ npm --prefix frontend run test       # 前端自动测试
 ## 6. 构建网站
 
 `npm run build` 会把前端打包成可以放到网上的文件（放在 `frontend/dist/`）。
-放到互联网上的步骤见《部署指南》（`deployment-CN.md`，随部署完成后补充）。
+放到互联网上的步骤见《部署指南》（[deployment-CN.md](deployment-CN.md)）。
 
 ## 7. 常见问题
 
