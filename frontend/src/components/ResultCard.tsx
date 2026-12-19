@@ -1,12 +1,15 @@
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Language } from '../i18n'
+import { mealItemName } from '../lib/foodName'
 import { formatFloor, formatFloorApprox, formatNumber } from '../lib/format'
-import type { CalculateRequest, CalculateResponse, IcrMode } from '../types/food'
+import type { CalculateRequest, CalculateResponse, IcrMode, MealItem } from '../types/food'
 
 interface Props {
   request: CalculateRequest
   response: CalculateResponse
   icrMode: IcrMode
+  items?: MealItem[] // 请求时的食品快照（与 request.items 一一对应），用于多食品时显示食品名
   showBreakdown?: boolean // 设置页的“显示算式拆解”，默认不显示
   ref?: Ref<HTMLElement>
 }
@@ -17,11 +20,20 @@ const LIMIT_WARNINGS = new Set(['DOSE_ABOVE_MAX', 'DOSE_BELOW_MIN'])
 // 取整提示显示在剂量数字右侧，不进下面的警告列表
 const BESIDE_DOSE_WARNING = 'DOSE_ROUNDED_DOWN'
 
+// 食品数据提示：多食品时在文案后列出涉及哪些食品（后端每餐只返回一次警告码，食品名由前端从快照取）
+const FOOD_FLAG_WARNINGS: Record<string, (item: MealItem) => boolean> = {
+  CARB_SUGAR_ALCOHOL: (item) => item.source === 'database' && item.sugarAlcohol,
+  CARB_FIBER_UNKNOWN: (item) => item.source === 'database' && item.fiberUnknown,
+}
+
 // 结果卡片（PRD 3.1、ARCHITECTURE 5.4）：大号剂量（右侧是取整提示）→ 算式拆解（可选）→ 其他警告 → 免责声明。
 // 数字只做显示格式化；碳水 1 位小数（PRD 2.1）；"合计（取整前）"和取整提示一律向下截取，不能显示成比剂量更大的整数。
-export default function ResultCard({ request, response, icrMode, showBreakdown = false, ref }: Props) {
+export default function ResultCard({ request, response, icrMode, items = [], showBreakdown = false, ref }: Props) {
   const { t, i18n } = useTranslation()
   const r = response
+  const multi = r.items.length > 1
+  const nameOf = (item: MealItem | undefined) =>
+    item ? mealItemName(item, i18n.language as Language, t('food.labelFoodDefault')).primary : ''
 
   const warningText = (code: string): string => {
     const key = `warning.${code}`
@@ -35,22 +47,30 @@ export default function ResultCard({ request, response, icrMode, showBreakdown =
         return t(key, { limit: request.dose_max === null ? '' : formatNumber(request.dose_max), dose: r.dose })
       case 'DOSE_BELOW_MIN':
         return t(key, { limit: request.dose_min === null ? '' : formatNumber(request.dose_min), dose: r.dose })
-      default:
-        return t(key)
+      default: {
+        const text = t(key)
+        const flag = FOOD_FLAG_WARNINGS[code]
+        if (!multi || !flag) return text
+        const names = [...new Set(items.filter(flag).map(nameOf))]
+        return names.length ? t('result.warningWithFoods', { text, names: names.join(t('common.listSeparator')) }) : text
+      }
     }
   }
 
   const otherWarnings = r.warnings.filter((code) => code !== BESIDE_DOSE_WARNING)
 
   const rows: { label: string; value: string }[] = [
-    ...r.items.map((it) => ({
-      label: t('result.carb'),
+    ...r.items.map((it, i) => ({
+      label: multi ? t('result.carbItem', { n: i + 1, name: nameOf(items[i]) }) : t('result.carb'),
       value: t('result.carbFormula', {
         weight: formatNumber(it.weight_g),
         per100: formatNumber(it.carb_per_100g),
         carb: formatNumber(it.carb_g, 1),
       }),
     })),
+    ...(multi
+      ? [{ label: t('result.totalCarb'), value: t('result.gramValue', { value: formatNumber(r.total_carb_g, 1) }) }]
+      : []),
     {
       label: t('result.meal', { mode: t(`calc.icr.mode.${icrMode}`) }),
       value: t('result.mealFormula', {
@@ -100,8 +120,8 @@ export default function ResultCard({ request, response, icrMode, showBreakdown =
         <>
           <h3 className="mt-4 text-base font-medium text-gray-800">{t('result.breakdown')}</h3>
           <dl className="mt-2 divide-y divide-gray-100 border-y border-gray-100">
-            {rows.map((row) => (
-              <div key={row.label} className="py-2">
+            {rows.map((row, i) => (
+              <div key={i} className="py-2">
                 <dt className="text-sm text-gray-600">{row.label}</dt>
                 <dd className="text-base text-gray-900">{row.value}</dd>
               </div>

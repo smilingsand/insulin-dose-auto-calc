@@ -88,3 +88,35 @@ test('Chinese text: disclaimer and rounded-down hint', async () => {
   expect(card).toHaveTextContent('取整前为 5.9 U，已按规则向下取整为 5 U。')
   expect(card).toHaveTextContent('ICR（强）')
 })
+
+test('T20: multi-food breakdown lists each food and the total; data warnings name the foods once', () => {
+  const items = [
+    { source: 'database' as const, dataset: 'ausnut2023', foodId: 'a', displayName: { nameEn: 'Celery, raw', nameZh: null }, category: null,
+      carbPer100g: 1.8, sugarAlcohol: true, fiberUnknown: false, nutrients: {}, weightG: 100 },
+    { source: 'database' as const, dataset: 'ausnut2023', foodId: 'a', displayName: { nameEn: 'Celery, raw', nameZh: null }, category: null,
+      carbPer100g: 1.8, sugarAlcohol: true, fiberUnknown: false, nutrients: {}, weightG: 50 },
+    { source: 'label' as const, carbPer100g: 50, weightG: 20 },
+  ]
+  const multi: CalculateResponse = {
+    items: [
+      { carb_per_100g: 1.8, weight_g: 100, carb_g: 1.8 },
+      { carb_per_100g: 1.8, weight_g: 50, carb_g: 0.9 },
+      { carb_per_100g: 50, weight_g: 20, carb_g: 10 },
+    ],
+    total_carb_g: 12.7, meal_part: 1.27, correction_part: 1, raw_dose: 2.27, dose: 2, warnings: ['CARB_SUGAR_ALCOHOL'],
+  }
+  render(<ResultCard request={request} response={multi} icrMode="strong" items={items} showBreakdown />)
+  const card = screen.getByTestId('result')
+  expect(card).toHaveTextContent('Carbohydrate of food 1 (Celery, raw)100 g × 1.8 g ÷ 100 = 1.8 g')
+  expect(card).toHaveTextContent('Carbohydrate of food 3 (Food from package label)20 g × 50 g ÷ 100 = 10 g')
+  expect(card).toHaveTextContent('Total carbohydrate12.7 g')
+  const warning = within(within(card).getByRole('list', { name: 'Warnings' })).getByRole('listitem')
+  expect(warning).toHaveTextContent('may be underestimated. (Foods: Celery, raw)') // 同名只列一次
+})
+
+test('single food: data warning has no food list', () => {
+  render(<ResultCard request={request} response={{ ...response, warnings: ['CARB_SUGAR_ALCOHOL'] }} icrMode="strong" showBreakdown />)
+  const card = screen.getByTestId('result')
+  expect(card).not.toHaveTextContent('Foods:')
+  expect(card).not.toHaveTextContent('Total carbohydrate')
+})

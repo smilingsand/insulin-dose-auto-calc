@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { SETTINGS_STORAGE_KEY } from '../i18n'
+import { MAX_ITEMS } from '../params'
 import type { FoodHit, SearchResponse } from '../types/food'
 
 const hit = (over: Partial<FoodHit>): FoodHit => ({
@@ -46,7 +47,10 @@ test('search → pick → selected food card → clear', async () => {
   expect(card).toHaveTextContent('28.1')
   expect(screen.queryByLabelText('Food name')).not.toBeInTheDocument()
 
-  await userEvent.click(within(card).getByRole('button', { name: 'Change' }))
+  // 已有食品后，添加区收成一个按钮
+  expect(screen.getByRole('button', { name: '+ Add food' })).toBeInTheDocument()
+  await userEvent.click(within(card).getByRole('button', { name: 'Remove Rice, white, boiled' }))
+  expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Food name')).toBeInTheDocument()
 })
 
@@ -110,35 +114,74 @@ test('selected food survives a visit to the settings page', async () => {
   expect(screen.getByTestId('selected-food')).toBeInTheDocument()
 })
 
-test('switching tabs after choosing a food goes to the other input and drops the chosen food', async () => {
+test('T20: add a second food, switch tabs in the add area without losing foods, expand and remove', async () => {
   saveCompleteSettings()
   mockSearch({ items: [hit({})], match_count: 1, warnings: [] })
   render(<App />)
   await userEvent.type(screen.getByLabelText('Food name'), 'rice')
   await userEvent.click(await screen.findByRole('button', { name: /Rice, white, boiled/ }))
-  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '150')
 
-  // Search → Label
+  // 第二种：在添加区切到 Label，切换标签不清空已选食品
+  await userEvent.click(screen.getByRole('button', { name: '+ Add food' }))
   await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
-  expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Carbohydrate per 100 g')).toBeInTheDocument()
-  expect(screen.getByRole('tab', { name: 'Label' })).toHaveAttribute('aria-selected', 'true')
-
-  // Label → Search（先选一个标签食品）
+  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
   await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '50')
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
-  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
-  expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Food name')).toBeInTheDocument()
+
+  expect(screen.getByRole('heading', { name: 'Foods in this meal (2)' })).toBeInTheDocument()
+  // 新加的展开且光标在重量框，第一种收起成一行
+  const weight = screen.getByLabelText('Weight (edible part only)')
+  expect(weight).toHaveFocus()
+  const row = screen.getByTestId('meal-item-row')
+  expect(row).toHaveTextContent('Rice, white, boiled')
+  expect(row).toHaveTextContent('150 g · carbohydrate ≈42.2 g')
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('—') // 第二种还没填重量
+  expect(screen.getByText('Some foods still need a weight (or number of servings).')).toBeInTheDocument()
+
+  await userEvent.type(weight, '20')
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('≈52.2 g') // 42.15 + 10 = 52.15
+  // 点收起的那行：它展开，标签食品收起
+  await userEvent.click(within(row).getByRole('button', { name: /Rice, white, boiled/, expanded: false }))
+  expect(within(screen.getByTestId('selected-food')).getByText('Rice, white, boiled')).toBeInTheDocument()
+  expect(screen.getByLabelText('Weight (edible part only)')).toHaveValue('150')
+  expect(screen.getByTestId('meal-item-row')).toHaveTextContent('Food from package label')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Food from package label' }))
+  expect(screen.queryByTestId('meal-item-row')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument() // 只剩一种时不显示合计
 })
 
-test('clicking the tab that is already active keeps the chosen food', async () => {
+test('T20: clear meal asks for confirmation', async () => {
   saveCompleteSettings()
-  mockSearch({ items: [hit({})], match_count: 1, warnings: [] })
   render(<App />)
-  await userEvent.type(screen.getByLabelText('Food name'), 'rice')
-  await userEvent.click(await screen.findByRole('button', { name: /Rice, white, boiled/ }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
-  expect(screen.getByTestId('selected-food')).toBeInTheDocument()
+  for (const v of ['10', '20']) {
+    if (v === '20') await userEvent.click(screen.getByRole('button', { name: '+ Add food' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+    await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), v)
+    await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  }
+  await userEvent.click(screen.getByRole('button', { name: 'Clear meal' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('heading', { name: 'Foods in this meal (2)' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Clear meal' }))
+  expect(screen.getByText('Remove all foods from this meal?')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, clear' }))
+  expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
+  expect(screen.getByRole('tablist')).toBeInTheDocument()
+})
+
+test('T20: the add button is disabled once the meal has the maximum number of foods', async () => {
+  saveCompleteSettings()
+  render(<App />)
+  for (let i = 0; i < MAX_ITEMS; i++) {
+    if (i > 0) await userEvent.click(screen.getByRole('button', { name: '+ Add food' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+    await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '10')
+    await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  }
+  expect(screen.getByRole('button', { name: '+ Add food' })).toBeDisabled()
+  expect(screen.getByText(`Up to ${MAX_ITEMS} foods per meal.`)).toBeInTheDocument()
 })

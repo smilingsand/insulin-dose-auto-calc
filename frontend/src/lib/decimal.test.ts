@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { roundDecimal, toDecimal } from './decimal'
+import { roundDecimal, sumDecimal, toDecimal } from './decimal'
+import { mealCarbG } from './mealCarb'
 import { formatFloor, formatFloorApprox, formatNumber } from './format'
 
 test('toDecimal restores the typed decimal exactly', () => {
@@ -43,4 +44,24 @@ test('formatNumber marks approximate values', () => {
   expect(formatNumber(100 / 3)).toBe('≈33.33')
   expect(formatNumber(28.1)).toBe('28.1')
   expect(formatNumber(42.15, 1)).toBe('≈42.2')
+})
+
+test('sumDecimal adds exactly (T20 carbohydrate total)', () => {
+  expect(0.7 + 0.1).not.toBe(0.8) // float 陷阱
+  expect(sumDecimal([0.7, 0.1])).toBe(0.8)
+  expect(sumDecimal([42.15, 0.785])).toBe(42.935)
+  expect(sumDecimal([30])).toBe(30)
+  expect(sumDecimal([])).toBe(0)
+  expect(sumDecimal([1, Number.NaN])).toBeNull()
+})
+
+test('mealCarbG sums each item exactly and is null while any weight is missing', () => {
+  const rice = { source: 'label' as const, carbPer100g: 28.1, weightG: 150 }
+  const extra = { source: 'label' as const, carbPer100g: 10, weightG: 7.85 }
+  expect(mealCarbG([rice, extra])).toBe(42.935)
+  expect(mealCarbG([rice, { ...extra, weightG: null }])).toBeNull()
+  expect(mealCarbG([])).toBeNull()
+  // 按每份：3 份 × 0.1 g + 0.2 g
+  const perServing = { source: 'label' as const, carbPer100g: 50, perServing: { weightG: 0.2, carbG: 0.1 }, servings: 3, weightG: 0.6 }
+  expect(mealCarbG([perServing, { source: 'label' as const, carbPer100g: 20, weightG: 1 }])).toBe(0.5)
 })

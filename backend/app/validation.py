@@ -15,7 +15,7 @@ from backend.app.params import PARAMS, Params, Range
 
 VALUE_OUT_OF_RANGE = "VALUE_OUT_OF_RANGE"
 BG_HYPO = "BG_HYPO"
-MULTI_ITEM_NOT_SUPPORTED = "MULTI_ITEM_NOT_SUPPORTED"
+TOO_MANY_ITEMS = "TOO_MANY_ITEMS"
 INVALID_REQUEST = "INVALID_REQUEST"
 
 
@@ -39,7 +39,7 @@ def validate_calculate_request(req: CalculateRequest, params: Params = PARAMS) -
     if not req.items:
         raise ApiError(INVALID_REQUEST, "items", 422)
     if len(req.items) > params.meal.max_items:
-        raise ApiError(MULTI_ITEM_NOT_SUPPORTED, "items", 400)
+        raise ApiError(TOO_MANY_ITEMS, "items", 400)
 
     _check(req.bg_mmol, ranges.bg_mmol, "bg_mmol")
     if _d(req.bg_mmol) < params.safety.bg_hypo_below:

@@ -24,8 +24,8 @@
   },
 
   "meal": {
-    "_comment": "一次计算允许的食品项数。Phase 1 为 1，超过返回 MULTI_ITEM_NOT_SUPPORTED；Phase 2 放开。",
-    "max_items": 1
+    "_comment": "一次计算（一餐）允许的食品项数（Phase 2，2026-12-19 用户确认 10）。超过返回 TOO_MANY_ITEMS；前端到上限后不能再添加。",
+    "max_items": 10
   },
 
   "search": {

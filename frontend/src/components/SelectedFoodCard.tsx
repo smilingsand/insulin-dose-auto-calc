@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Language } from '../i18n'
-import { displayFoodName } from '../lib/foodName'
+import { mealItemName } from '../lib/foodName'
 import { formatNumber } from '../lib/format'
 import type { NutrientKey } from '../nutrients'
 import type { MealItem } from '../types/food'
@@ -8,21 +9,22 @@ import NutritionTable from './NutritionTable'
 
 interface Props {
   item: MealItem
-  onClear: () => void
+  onRemove: () => void
   visibleNutrients?: NutrientKey[]
+  invalid?: boolean // 重量未填或不合法时红框
+  children?: ReactNode // 重量 | 碳水 输入行
 }
 
-// 已选食品卡片（浅蓝底）：名称、每 100g 碳水、营养信息（设置中勾选的字段）、糖醇提示、清除重选
-export default function SelectedFoodCard({ item, onClear, visibleNutrients = [] }: Props) {
+// 展开的食品卡片（浅蓝底）：名称、每 100g 碳水、删除 → 重量 | 碳水 → 营养信息（设置中勾选的字段）→ 糖醇/纤维提示
+export default function SelectedFoodCard({ item, onRemove, visibleNutrients = [], invalid = false, children }: Props) {
   const { t, i18n } = useTranslation()
-  const lang = i18n.language as Language
-  const name =
-    item.source === 'database'
-      ? displayFoodName(item.displayName, lang)
-      : { primary: item.name || t('food.labelFoodDefault'), secondary: null }
+  const name = mealItemName(item, i18n.language as Language, t('food.labelFoodDefault'))
 
   return (
-    <div className="rounded-lg border border-blue-100 bg-blue-50 p-3" data-testid="selected-food">
+    <div
+      className={`rounded-lg border bg-blue-50 p-3 ${invalid ? 'border-red-400' : 'border-blue-100'}`}
+      data-testid="selected-food"
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-base font-semibold text-gray-900">{name.primary}</p>
@@ -39,12 +41,14 @@ export default function SelectedFoodCard({ item, onClear, visibleNutrients = [] 
         </div>
         <button
           type="button"
-          onClick={onClear}
+          onClick={onRemove}
+          aria-label={t('food.removeNamed', { name: name.primary })}
           className="min-h-11 shrink-0 rounded-lg border border-blue-200 bg-white px-3 text-base text-blue-700"
         >
-          {t('food.change')}
+          {t('food.remove')}
         </button>
       </div>
+      {children && <div className="mt-3">{children}</div>}
       {item.source === 'database' && (
         <NutritionTable nutrients={item.nutrients} keys={visibleNutrients} weightG={item.weightG} />
       )}

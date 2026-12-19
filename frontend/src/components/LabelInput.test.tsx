@@ -88,6 +88,6 @@ test('label tab in the calculate page produces the selected food card', async ()
   expect(card).toHaveTextContent('Carbohydrate: 50 g per 100 g')
   expect(card).toHaveTextContent('22.5 g carbohydrate per 45 g serving')
 
-  await userEvent.click(within(card).getByRole('button', { name: 'Change' }))
-  expect(screen.getByLabelText('Carbohydrate per 100 g')).toBeInTheDocument() // 回到 Label 标签
+  await userEvent.click(within(card).getByRole('button', { name: /^Remove/ }))
+  expect(screen.getByLabelText('Carbohydrate per 100 g')).toBeInTheDocument() // 本餐空了，回到 Label 标签
 })

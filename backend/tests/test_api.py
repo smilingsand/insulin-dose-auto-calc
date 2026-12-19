@@ -353,9 +353,73 @@ def test_calculate_dataset_not_found(client):
 # ---------- 多项 / 空 items ----------
 
 
-def test_multi_item_not_supported(client):
-    resp = client.post("/api/calculate", json=body([db_item(), db_item()]))
-    assert_error(resp, 400, "MULTI_ITEM_NOT_SUPPORTED", "items")
+def label_item(carb_per_100g, weight_g):
+    return {"source": "label", "carb_per_100g": carb_per_100g, "weight_g": weight_g}
+
+
+def test_multi_item_sums_carbs_before_floor(client):
+    # T20：150 g × 28.1 = 42.15，加标签食品 7.85 g × 10 = 0.785，合计 42.935
+    resp = client.post("/api/calculate", json=body([db_item(), label_item(10, 7.85)]))
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert [it["carb_g"] for it in data["items"]] == [42.15, 0.785]
+    assert data["total_carb_g"] == 42.935
+    assert data["meal_part"] == 4.2935
+    assert data["correction_part"] == 1.0
+    assert data["raw_dose"] == 5.2935
+    assert data["dose"] == 5
+
+
+def test_multi_item_sum_is_float_safe(client):
+    # float 下 0.7 + 0.1 = 0.7999999999999999，÷ 0.1 后 floor 会错成 7；Decimal 合计为 0.8 → 8
+    resp = client.post(
+        "/api/calculate",
+        json=body([label_item(70, 1), label_item(10, 1)], icr=0.1, bg_mmol=6.0, target_bg=6.0),
+    )
+    data = resp.json()
+    assert data["total_carb_g"] == 0.8
+    assert data["dose"] == 8
+    assert "DOSE_ROUNDED_DOWN" not in data["warnings"]
+
+
+def test_multi_item_floor_applies_to_total_only(client):
+    # 每项单独取整会得到 0 + 0 = 0；合计后 9 g ÷ 10 + 1.0 = 1.9 → 1
+    resp = client.post("/api/calculate", json=body([label_item(100, 4.5), label_item(100, 4.5)]))
+    data = resp.json()
+    assert data["raw_dose"] == 1.9
+    assert data["dose"] == 1
+    assert "DOSE_ROUNDED_DOWN" in data["warnings"]
+
+
+def test_same_food_twice_allowed(client):
+    resp = client.post("/api/calculate", json=body([db_item(weight_g=100), db_item(weight_g=50)]))
+    assert resp.json()["total_carb_g"] == 42.15
+
+
+def test_data_warnings_once_per_meal(client):
+    items = [db_item(SUGAR_ALCOHOL_FOOD, 100), db_item(SUGAR_ALCOHOL_FOOD, 50), db_item()]
+    warnings = client.post("/api/calculate", json=body(items)).json()["warnings"]
+    assert warnings.count("CARB_SUGAR_ALCOHOL") == 1
+
+
+def test_multi_item_error_field_has_index(client):
+    resp = client.post("/api/calculate", json=body([db_item(), db_item(weight_g=0)]))
+    assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "items.1.weight_g")
+    resp = client.post("/api/calculate", json=body([db_item(), label_item(101, 10)]))
+    assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "items.1.carb_per_100g")
+    resp = client.post("/api/calculate", json=body([db_item(), db_item(("ausnut2023", "NOPE"))]))
+    assert_error(resp, 404, "FOOD_NOT_FOUND", "items.1.food_id")
+
+
+def test_max_items_boundary(client):
+    from backend.app.params import PARAMS
+
+    n = PARAMS.meal.max_items
+    ok = client.post("/api/calculate", json=body([label_item(10, 10)] * n))
+    assert ok.status_code == 200
+    assert ok.json()["total_carb_g"] == n
+    too_many = client.post("/api/calculate", json=body([label_item(10, 10)] * (n + 1)))
+    assert_error(too_many, 400, "TOO_MANY_ITEMS", "items")
 
 
 def test_empty_items_rejected(client):

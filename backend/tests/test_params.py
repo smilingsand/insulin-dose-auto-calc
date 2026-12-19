@@ -32,6 +32,7 @@ def test_current_values_match_prd():
     assert PARAMS.safety.bg_hypo_below == Decimal("4.0")
     assert PARAMS.dose.rounded_down_hint == Decimal("0.5")
     assert PARAMS.search.debounce_ms == 300  # PRD 3.2：搜索防抖 300ms
+    assert PARAMS.meal.max_items == 10  # T20：一餐最多 10 种食品（2026-12-19 用户确认）
 
 
 def test_initial_settings_are_doctors_values():

@@ -1,47 +1,67 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { mulDecimal } from '../lib/decimal'
 import { MAX_ITEMS } from '../params'
 import type { IcrMode, MealItem } from '../types/food'
 
+// 本餐里的一项食品：MealItem + 页面内唯一的 uid（React key、展开状态、删除都按 uid，不按下标）
+export type MealEntry = MealItem & { uid: number }
+
 interface MealState {
   datasetId: string
-  items: MealItem[]
-  selection: number // 每次选择/清除食品加 1，用作重量输入框的 key（换食品后重量输入框清空）
+  items: MealEntry[]
+  expandedUid: number | null // 同一时间只展开一张食品卡片（ARCHITECTURE 5.4）
   bg: number | null
   icrMode: IcrMode
 }
 
-// 当前餐状态（不持久化，ARCHITECTURE 5.1）。items 是数组，Phase 1 最多 MAX_ITEMS（params.json）项，选择新食品会替换旧的。
-// 重量跟着食品走（MealItem.weightG），换食品后要重新填写；血糖和强/弱与食品无关，保留。
-// 食品表（datasetId）变化时清空已选食品（PRD 3.5）。强/弱默认"强"（PRD 3.1）。
+// 当前餐状态（不持久化，ARCHITECTURE 5.1）。Phase 2（T20）：一餐最多 MAX_ITEMS（params.json）项，可增删；
+// 同一种食品可以重复添加，各自一行、各自的重量。重量跟着食品项走（MealItem.weightG）；血糖和强/弱一餐只有一个。
+// 食品表（datasetId）变化时清空整餐（PRD 3.5）。强/弱默认"强"（PRD 3.1）。
 export function useMeal(datasetId: string) {
-  const [state, setState] = useState<MealState>({ datasetId, items: [], selection: 0, bg: null, icrMode: 'strong' })
+  const [state, setState] = useState<MealState>({ datasetId, items: [], expandedUid: null, bg: null, icrMode: 'strong' })
+  const nextUid = useRef(1)
 
-  // 渲染期间调整状态：食品表变了就丢掉旧的已选食品
+  // 渲染期间调整状态：食品表变了就丢掉整餐的食品
   let current = state
   if (state.datasetId !== datasetId) {
-    current = { ...state, datasetId, items: [], selection: state.selection + 1 }
+    current = { ...state, datasetId, items: [], expandedUid: null }
     setState(current)
   }
 
-  const selectItem = useCallback(
-    (item: MealItem) =>
-      setState((s) => ({ ...s, items: [...s.items, item].slice(-MAX_ITEMS), selection: s.selection + 1 })),
+  // 加入一项并展开它；已到上限时不加入，返回 null
+  const addItem = useCallback(
+    (item: MealItem): number | null => {
+      if (current.items.length >= MAX_ITEMS) return null
+      const uid = nextUid.current++
+      setState((s) => (s.items.length >= MAX_ITEMS ? s : { ...s, items: [...s.items, { ...item, uid }], expandedUid: uid }))
+      return uid
+    },
+    [current.items.length],
+  )
+  // 删除一项；删的是展开的那张时，改为展开最后一项
+  const removeItem = useCallback(
+    (uid: number) =>
+      setState((s) => {
+        const items = s.items.filter((it) => it.uid !== uid)
+        const expandedUid = s.expandedUid === uid ? (items.at(-1)?.uid ?? null) : s.expandedUid
+        return { ...s, items, expandedUid }
+      }),
     [],
   )
-  const clearItems = useCallback(() => setState((s) => ({ ...s, items: [], selection: s.selection + 1 })), [])
+  const clearItems = useCallback(() => setState((s) => ({ ...s, items: [], expandedUid: null })), [])
+  const expandItem = useCallback((uid: number) => setState((s) => ({ ...s, expandedUid: uid })), [])
   const setItemWeight = useCallback(
-    (index: number, weightG: number | null) =>
-      setState((s) => ({ ...s, items: s.items.map((it, i) => (i === index ? { ...it, weightG } : it)) })),
+    (uid: number, weightG: number | null) =>
+      setState((s) => ({ ...s, items: s.items.map((it) => (it.uid === uid ? { ...it, weightG } : it)) })),
     [],
   )
   // 按"每份"填写的标签食品：输入份数，重量 = 份数 × 每份重量（精确相乘）
   const setItemServings = useCallback(
-    (index: number, servings: number | null) =>
+    (uid: number, servings: number | null) =>
       setState((s) => ({
         ...s,
-        items: s.items.map((it, i) => {
-          if (i !== index || it.source !== 'label' || !it.perServing) return it
+        items: s.items.map((it) => {
+          if (it.uid !== uid || it.source !== 'label' || !it.perServing) return it
           return { ...it, servings, weightG: servings === null ? null : mulDecimal(servings, it.perServing.weightG) }
         }),
       })),
@@ -52,11 +72,14 @@ export function useMeal(datasetId: string) {
 
   return {
     items: current.items,
-    selection: current.selection,
+    expandedUid: current.expandedUid,
     bg: current.bg,
     icrMode: current.icrMode,
-    selectItem,
+    isFull: current.items.length >= MAX_ITEMS,
+    addItem,
+    removeItem,
     clearItems,
+    expandItem,
     setItemWeight,
     setItemServings,
     setBg,

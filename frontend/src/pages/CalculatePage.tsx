@@ -2,20 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, calculateDose } from '../api/client'
 import FoodSearch from '../components/FoodSearch'
-import CarbOutput from '../components/CarbOutput'
 import IcrSelect from '../components/IcrSelect'
+import ItemWeightFields from '../components/ItemWeightFields'
 import LabelInput from '../components/LabelInput'
+import MealItemRow from '../components/MealItemRow'
 import NumberField from '../components/NumberField'
 import PhotoPlaceholder from '../components/PhotoPlaceholder'
 import ResultCard from '../components/ResultCard'
 import SelectedFoodCard from '../components/SelectedFoodCard'
+import type { Language } from '../i18n'
 import { buildCalculateRequest, validateBg, validateWeight } from '../lib/calcRequest'
+import { mealItemName } from '../lib/foodName'
 import { formatNumber } from '../lib/format'
-import { itemCarbG } from '../lib/mealCarb'
-import { BG_HYPO_BELOW, RANGES } from '../params'
+import { mealCarbG } from '../lib/mealCarb'
+import { BG_HYPO_BELOW, MAX_ITEMS } from '../params'
 import { useSettings } from '../state/SettingsContext'
 import type { Meal } from '../state/useMeal'
-import { mealItemFromHit, type CalculateRequest, type CalculateResponse, type IcrMode } from '../types/food'
+import { mealItemFromHit, type CalculateRequest, type CalculateResponse, type IcrMode, type MealItem } from '../types/food'
 
 interface Props {
   meal: Meal
@@ -28,35 +31,41 @@ interface Outcome {
   key: string // 发出请求时的输入快照；输入一变，旧结果就不再显示（避免看到与当前输入不符的剂量）
   request: CalculateRequest
   icrMode: IcrMode
+  items: MealItem[] // 请求时的食品快照：结果卡片和错误提示用它显示食品名
   response?: CalculateResponse
   errorCode?: string
   field?: string | null
 }
 
-// 后端错误的 field → 界面上的字段名（i18n key）
-// 手机宽度下，“重量（只算可食部分）”可能占两行；两栏的标签都预留两行高度，让输入框对齐
-const WEIGHT_ROW_LABEL = 'max-[420px]:min-h-12'
+// 后端错误的 field → 界面上的字段名（i18n key）；食品项的字段是 items.<下标>.<字段>
+const ITEM_FIELD_LABELS: Record<string, string> = {
+  weight_g: 'calc.weight',
+  carb_per_100g: 'food.label.carbPer100g',
+}
 
 const FIELD_LABELS: Record<string, string> = {
   bg_mmol: 'calc.bg',
-  'items.0.weight_g': 'calc.weight',
-  'items.0.carb_per_100g': 'food.label.carbPer100g',
   isf: 'settings.isf',
   target_bg: 'settings.targetBg',
   dose_min: 'settings.doseMin',
   dose_max: 'settings.doseMax',
 }
 
-// 计算页（PRD 3.1）：设置引导 → 食品标签页 → 已选食品 → 重量 → 血糖 → 强/弱 → 计算 → 结果卡片。
+// 计算页（PRD 3.1；Phase 2 多食品见 ARCHITECTURE 5.4）：设置引导 → 本餐食品列表（一张展开，其余收起）→ 添加食品
+// （标签页）→ 碳水合计 → 血糖 | 强/弱 → 计算 → 结果卡片。
 // 参数未完整设置时计算按钮不可用；血糖 < 4.0 只显示低血糖提示，不计算（PRD 2.5）。
 export default function CalculatePage({ meal, onGoSettings }: Props) {
   const { t, i18n } = useTranslation()
+  const lang = i18n.language as Language
   const { settings, isComplete } = useSettings()
   const [tab, setTab] = useState<Tab>('search')
+  const [adding, setAdding] = useState(false) // 已有食品时，添加区收成一个按钮，点开才显示标签页
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [focusOnExpand, setFocusOnExpand] = useState(false) // 用户加入/展开食品后，光标放进重量框（返回本页时不抢焦点）
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const resultRef = useRef<HTMLElement>(null)
-  const item = meal.items[0]
+  const items = meal.items
 
   const tabs: { id: Tab; enabled: boolean }[] = [
     { id: 'search', enabled: true },
@@ -64,23 +73,26 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
     { id: 'photo', enabled: false },
   ]
 
-  const weightError = item ? validateWeight(item.weightG) : null
-  // 标签食品按"每份"填写：输入份数（重量 = 份数 × 每份重量）
-  const byServings = item?.source === 'label' && item.perServing !== undefined
   const bgError = validateBg(meal.bg)
-  const request = buildCalculateRequest(meal.items, meal.bg, meal.icrMode, settings, isComplete)
+  const request = buildCalculateRequest(items, meal.bg, meal.icrMode, settings, isComplete)
   const requestKey = request ? JSON.stringify({ request, icrMode: meal.icrMode }) : null
   const shown = outcome && outcome.key === requestKey ? outcome : null
   const loading = pendingKey !== null && pendingKey === requestKey
+  const totalCarb = mealCarbG(items)
+  const showAddArea = items.length === 0 || adding
 
+  const incomplete = items.filter((it) => it.weightG === null)
+  const only = items.length === 1 ? items[0] : null
   const missingHint = !isComplete
     ? null
-    : !item
+    : items.length === 0
       ? 'calc.needFood'
-      : item.weightG === null
-        ? byServings
-          ? 'calc.needServings'
-          : 'calc.needWeight'
+      : incomplete.length > 0
+        ? only
+          ? only.source === 'label' && only.perServing
+            ? 'calc.needServings'
+            : 'calc.needWeight'
+          : 'calc.needItemWeights'
         : meal.bg === null
           ? 'calc.needBg'
           : null
@@ -90,10 +102,17 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
     if (outcome?.response) resultRef.current?.scrollIntoView?.({ block: 'start' })
   }, [outcome])
 
+  const addItem = (item: MealItem) => {
+    if (meal.addItem(item) === null) return
+    setAdding(false)
+    setConfirmClear(false)
+    setFocusOnExpand(true)
+  }
+
   const onCalculate = () => {
     if (!request || !requestKey) return
     const key = requestKey
-    const snapshot = { key, request, icrMode: meal.icrMode }
+    const snapshot = { key, request, icrMode: meal.icrMode, items: [...items] } // MealEntry 多出的 uid 不影响显示
     setPendingKey(key)
     calculateDose(request)
       .then((response) => setOutcome({ ...snapshot, response }))
@@ -111,7 +130,20 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const errorMessage = (() => {
     if (!shown?.errorCode || shown.errorCode === 'BG_HYPO') return null
     const key = i18n.exists(`error.${shown.errorCode}`) ? `error.${shown.errorCode}` : 'error.UNKNOWN_ERROR'
-    const message = t(key)
+    const message = t(key, { max: MAX_ITEMS })
+    const itemMatch = shown.field ? /^items\.(\d+)\.(\w+)$/.exec(shown.field) : null
+    if (itemMatch) {
+      const index = Number(itemMatch[1])
+      const fieldKey = ITEM_FIELD_LABELS[itemMatch[2]]
+      const snapshotItem = shown.items[index]
+      // 只有一项时沿用"字段名：文案"；多项时说明是第几项、哪种食品
+      if (shown.items.length <= 1 || !snapshotItem) {
+        return fieldKey ? t('calc.errorField', { field: t(fieldKey), message }) : message
+      }
+      const name = mealItemName(snapshotItem, lang, t('food.labelFoodDefault')).primary
+      const which = t('calc.itemRef', { n: index + 1, name })
+      return t('calc.errorField', { field: fieldKey ? `${which} · ${t(fieldKey)}` : which, message })
+    }
     const fieldKey =
       shown.field === 'icr'
         ? shown.icrMode === 'strong'
@@ -138,75 +170,136 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         </div>
       )}
 
-      <div role="tablist" className="flex gap-1 rounded-lg bg-gray-100 p-1">
-        {tabs.map(({ id, enabled }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            disabled={!enabled}
-            onClick={() => {
-              if (id === tab) return
-              // 换一种输入方式：丢掉当前已选食品（否则已选食品卡片会一直挡在前面，页面看起来没有跳转）
-              setTab(id)
-              meal.clearItems()
-            }}
-            className={`min-h-11 flex-1 rounded-md px-2 text-base ${
-              tab === id ? 'bg-white font-medium text-blue-700 shadow-sm' : 'text-gray-600'
-            } disabled:text-gray-400`}
-          >
-            {id === 'photo' ? <PhotoPlaceholder /> : t(`food.tab.${id}`)}
-          </button>
-        ))}
-      </div>
-
-      {item ? (
-        <>
-          <SelectedFoodCard item={item} onClear={meal.clearItems} visibleNutrients={settings.visibleNutrients} />
-          <div className="grid grid-cols-2 items-start gap-3">
-            {byServings ? (
-              <NumberField
-                key={meal.selection}
-                label={t('calc.servings')}
-                unit={t('unit.serving')}
-                value={item.servings ?? null}
-                onChange={(v) => meal.setItemServings(0, v)}
-                hint={
-                  item.weightG === null
-                    ? undefined
-                    : t('calc.servingsWeight', {
-                        weight: formatNumber(item.weightG),
-                        min: RANGES.weight_g.min,
-                        max: RANGES.weight_g.max,
-                      })
-                }
-                error={weightError ?? undefined}
-                compact
-              />
-            ) : (
-              <NumberField
-                key={meal.selection}
-                label={t('calc.weightLabel')}
-                unit={t('unit.g')}
-                value={item.weightG}
-                onChange={(v) => meal.setItemWeight(0, v)}
-                rangeKey="weight_g"
-                error={weightError ?? undefined}
-                compact
-                labelClassName={WEIGHT_ROW_LABEL}
-              />
+      {items.length > 0 && (
+        <section aria-label={t('calc.mealItems', { count: items.length })} className="space-y-2">
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <h2 className="text-base font-medium text-gray-700">{t('calc.mealItems', { count: items.length })}</h2>
+            {items.length >= 2 && !confirmClear && (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="min-h-11 rounded-lg px-2 text-base text-blue-700"
+              >
+                {t('calc.clearMeal')}
+              </button>
             )}
-            <CarbOutput carbG={itemCarbG(item)} labelClassName={byServings ? '' : WEIGHT_ROW_LABEL} />
           </div>
-        </>
-      ) : tab === 'search' ? (
-        <FoodSearch
-          datasetId={settings.datasetId}
-          onSelect={(hit) => meal.selectItem(mealItemFromHit(settings.datasetId, hit))}
-        />
+          {confirmClear && (
+            <div role="alertdialog" aria-label={t('calc.clearMeal')} className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <p className="mb-2 text-base text-amber-900">{t('calc.clearMealConfirm')}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    meal.clearItems()
+                    setConfirmClear(false)
+                    setAdding(false)
+                  }}
+                  className="min-h-11 flex-1 rounded-lg bg-blue-700 px-3 text-base font-medium text-white"
+                >
+                  {t('calc.clearMealYes')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="min-h-11 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-800"
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+          {items.map((item) =>
+            item.uid === meal.expandedUid ? (
+              <SelectedFoodCard
+                key={item.uid}
+                item={item}
+                onRemove={() => meal.removeItem(item.uid)}
+                visibleNutrients={settings.visibleNutrients}
+                invalid={items.length > 1 && (item.weightG === null || validateWeight(item.weightG) !== null)}
+              >
+                <ItemWeightFields
+                  item={item}
+                  onWeight={(v) => meal.setItemWeight(item.uid, v)}
+                  onServings={(v) => meal.setItemServings(item.uid, v)}
+                  autoFocus={focusOnExpand}
+                />
+              </SelectedFoodCard>
+            ) : (
+              <MealItemRow
+                key={item.uid}
+                item={item}
+                onExpand={() => {
+                  meal.expandItem(item.uid)
+                  setFocusOnExpand(true)
+                }}
+                onRemove={() => meal.removeItem(item.uid)}
+              />
+            ),
+          )}
+        </section>
+      )}
+
+      {showAddArea ? (
+        <section aria-label={t('calc.addFood')} className="space-y-3">
+          {items.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-medium text-gray-700">{t('calc.addFood')}</h2>
+              <button type="button" onClick={() => setAdding(false)} className="min-h-11 rounded-lg px-2 text-base text-blue-700">
+                {t('common.cancel')}
+              </button>
+            </div>
+          )}
+          <div role="tablist" className="flex gap-1 rounded-lg bg-gray-100 p-1">
+            {tabs.map(({ id, enabled }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                disabled={!enabled}
+                onClick={() => setTab(id)}
+                className={`min-h-11 flex-1 rounded-md px-2 text-base ${
+                  tab === id ? 'bg-white font-medium text-blue-700 shadow-sm' : 'text-gray-600'
+                } disabled:text-gray-400`}
+              >
+                {id === 'photo' ? <PhotoPlaceholder /> : t(`food.tab.${id}`)}
+              </button>
+            ))}
+          </div>
+          {tab === 'search' ? (
+            <FoodSearch
+              datasetId={settings.datasetId}
+              onSelect={(hit) => addItem(mealItemFromHit(settings.datasetId, hit))}
+            />
+          ) : (
+            tab === 'label' && <LabelInput onSubmit={addItem} />
+          )}
+        </section>
       ) : (
-        tab === 'label' && <LabelInput onSubmit={meal.selectItem} />
+        <div>
+          <button
+            type="button"
+            disabled={meal.isFull}
+            onClick={() => {
+              setAdding(true)
+              setConfirmClear(false)
+            }}
+            className="min-h-11 w-full rounded-lg border border-dashed border-blue-400 bg-white px-4 text-base font-medium text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
+          >
+            {t('calc.addFood')}
+          </button>
+          {meal.isFull && <p className="mt-1 text-sm text-gray-600">{t('calc.maxItems', { max: MAX_ITEMS })}</p>}
+        </div>
+      )}
+
+      {items.length >= 2 && (
+        <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-base font-semibold text-gray-900">
+          <span>{t('calc.totalCarb')}</span>
+          <output data-testid="total-carb">
+            {totalCarb === null ? '—' : `${formatNumber(totalCarb, 1)} ${t('unit.g')}`}
+          </output>
+        </div>
       )}
 
       <div className="grid grid-cols-2 items-start gap-3">
@@ -256,6 +349,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
           request={shown.request}
           response={shown.response}
           icrMode={shown.icrMode}
+          items={shown.items}
           showBreakdown={settings.showBreakdown}
         />
       )}

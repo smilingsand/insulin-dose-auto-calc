@@ -187,15 +187,80 @@ test('backend BG_HYPO shows the hypoglycaemia alert', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Treat low blood glucose first')
 })
 
-test('weight is cleared when another food is chosen; blood glucose is kept', async () => {
+test('a new food has an empty weight; blood glucose is kept', async () => {
   saveSettings()
   render(<App />)
   await fillMeal('100', '60', '8')
-  await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+  await userEvent.click(screen.getByRole('button', { name: /^Remove/ }))
   await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '20')
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
   expect(screen.getByLabelText('Weight (edible part only)')).toHaveValue('')
   expect(screen.getByLabelText('Current blood glucose')).toHaveValue('8')
+})
+
+// 再加一种标签食品（名称可选）并填重量
+async function addLabelFood(per100: string, weight: string, name?: string) {
+  await userEvent.click(screen.getByRole('button', { name: '+ Add food' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), per100)
+  if (name) await userEvent.type(screen.getByLabelText('Food name (optional)'), name)
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), weight)
+}
+
+test('T20: two foods are sent in one request; breakdown shows each food and the total', async () => {
+  saveSettings({ showBreakdown: true })
+  const fetchMock = mockCalculate(
+    resp({
+      items: [
+        { carb_per_100g: 100, weight_g: 60, carb_g: 60 },
+        { carb_per_100g: 50, weight_g: 20, carb_g: 10 },
+      ],
+      total_carb_g: 70, meal_part: 7, correction_part: 1, raw_dose: 8, dose: 8,
+    }),
+  )
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await addLabelFood('50', '20', 'Toast')
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('70 g')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).items).toEqual([
+    { source: 'label', carb_per_100g: 100, weight_g: 60 },
+    { source: 'label', carb_per_100g: 50, weight_g: 20, name: 'Toast' },
+  ])
+  const result = await screen.findByTestId('result')
+  expect(within(result).getByTestId('dose')).toHaveTextContent('8U')
+  expect(result).toHaveTextContent('Carbohydrate of food 1 (Food from package label)')
+  expect(result).toHaveTextContent('Carbohydrate of food 2 (Toast)20 g × 50 g ÷ 100 = 10 g')
+  expect(result).toHaveTextContent('Total carbohydrate70 g')
+  expect(result).toHaveTextContent('70 g ÷ 10 g/U = 7 U')
+
+  // 改任何一项的输入，旧结果立即隐藏
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '0')
+  expect(screen.queryByTestId('result')).not.toBeInTheDocument()
+})
+
+test('T20: backend item errors name which food they belong to', async () => {
+  saveSettings()
+  mockCalculate({ status: 422, body: { error_code: 'VALUE_OUT_OF_RANGE', field: 'items.1.weight_g' } })
+  render(<App />)
+  await fillMeal('100', '60', '8')
+  await addLabelFood('50', '20', 'Toast')
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Food 2 (Toast) · Weight: Value out of range.')
+})
+
+test('T20: a collapsed food with no weight is marked and blocks calculation', async () => {
+  saveSettings()
+  render(<App />)
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '100')
+  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+  await userEvent.type(screen.getByLabelText('Current blood glucose'), '8')
+  await addLabelFood('50', '20')
+  expect(screen.getByTestId('meal-item-row')).toHaveTextContent('Weight not entered')
+  expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
 })
 
 test('carbohydrate next to the weight is computed exactly from the weight and shown in grams', async () => {

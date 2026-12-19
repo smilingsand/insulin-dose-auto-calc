@@ -51,3 +51,12 @@ export function roundDecimal(n: number, maxFractionDigits: number, mode: RoundMo
   if (scale > 0) s = `${s.slice(0, s.length - scale)}.${s.slice(s.length - scale)}`.replace(/\.?0+$/, '')
   return { text: neg && q !== 0n ? `-${s}` : s, exact }
 }
+
+// 精确相加（十进制），只在最后转一次 number；任一项非法返回 null。用于多食品的碳水合计显示（float 下 0.7 + 0.1 = 0.7999…）
+export function sumDecimal(values: number[]): number | null {
+  const ds = values.map(toDecimal)
+  if (ds.some((d) => d === null)) return null
+  const scale = Math.max(0, ...ds.map((d) => d!.scale))
+  const total = ds.reduce((acc, d) => acc + d!.digits * 10n ** BigInt(scale - d!.scale), 0n)
+  return Number(`${total}e-${scale}`)
+}
