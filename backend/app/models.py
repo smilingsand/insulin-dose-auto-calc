@@ -86,3 +86,15 @@ class FoodSearchResponse(BaseModel):
     items: list[FoodSearchHit]
     match_count: int  # 子串命中总数（截断前），不含模糊补充
     warnings: list[str]  # 子串命中 > 50 时含 SEARCH_TOO_MANY_RESULTS
+
+
+class BarcodeOut(BaseModel):
+    """GET /api/barcode/{code}（T30.2）：用于预填“标签”的数值，缺失为 null；不含界面文案。"""
+
+    code: str
+    name: str | None
+    brand: str | None
+    carb_per_100g: float | None
+    serving_weight_g: float | None
+    carb_per_serving: float | None
+    warnings: list[str]  # BARCODE_NO_CARB / BARCODE_CARB_OUT_OF_RANGE

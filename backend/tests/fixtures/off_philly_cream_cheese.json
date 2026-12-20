@@ -1,0 +1,19 @@
+{
+  "_comment": "Open Food Facts 2026-12-21 对 9300650430419 的真实返回（只保留 T30.2 用到的字段）。包装：每 100 g 碳水 2.5 g，每份 25 g。",
+  "code": "9300650430419",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "product_name": "CREAM CHEESE",
+    "brands": "PHILADELPHIA",
+    "serving_quantity": "25",
+    "serving_quantity_unit": "g",
+    "nutriments": {
+      "carbohydrates": 2.5,
+      "carbohydrates_100g": 2.5,
+      "carbohydrates_serving": 0.625,
+      "carbohydrates_unit": "g",
+      "sugars_100g": 2.5
+    }
+  }
+}

@@ -4,10 +4,13 @@ import { carbPer100gFromServing } from '../lib/labelCarb'
 import { formatNumber } from '../lib/format'
 import { inRange } from '../params'
 import type { MealItem } from '../types/food'
+import type { LabelDraft } from '../types/recognition'
 import NumberField, { RangeHint } from './NumberField'
 
 interface Props {
   onSubmit: (item: MealItem) => void
+  // 扫条码 / 拍营养表的预填内容（T30）。只预填，用户核对后点“使用此食品”才加入；父组件换预填时要换 key
+  draft?: LabelDraft
 }
 
 const MODES = ['per100g', 'perServing'] as const
@@ -15,14 +18,14 @@ type Mode = (typeof MODES)[number]
 
 // 包装配比表输入（PRD 3.3）：直接填"每100g碳水"，或填"每份重量 + 每份碳水"自动换算；名称可选，仅用于显示。
 // 产出 source: 'label' 的 MealItem（ARCHITECTURE 5.2）。
-export default function LabelInput({ onSubmit }: Props) {
+export default function LabelInput({ onSubmit, draft }: Props) {
   const { t } = useTranslation()
   const nameId = useId()
-  const [mode, setMode] = useState<Mode>('per100g')
-  const [name, setName] = useState('')
-  const [per100g, setPer100g] = useState<number | null>(null)
-  const [servingWeight, setServingWeight] = useState<number | null>(null)
-  const [servingCarb, setServingCarb] = useState<number | null>(null)
+  const [mode, setMode] = useState<Mode>(draft?.mode ?? 'per100g')
+  const [name, setName] = useState(draft?.name ?? '')
+  const [per100g, setPer100g] = useState<number | null>(draft?.carbPer100g ?? null)
+  const [servingWeight, setServingWeight] = useState<number | null>(draft?.servingWeightG ?? null)
+  const [servingCarb, setServingCarb] = useState<number | null>(draft?.carbPerServing ?? null)
 
   // 当前填法得到的每100g碳水（未舍入）；null 表示还不能换算
   const converted =
@@ -44,7 +47,8 @@ export default function LabelInput({ onSubmit }: Props) {
       ...(mode === 'perServing' && servingWeight !== null && servingCarb !== null
         ? { perServing: { weightG: servingWeight, carbG: servingCarb } }
         : {}),
-      weightG: null,
+      ...(draft ? { origin: draft.origin } : {}),
+      weightG: null, // 重量永远由用户称重填写（T30 D2）
     })
   }
 
@@ -64,6 +68,35 @@ export default function LabelInput({ onSubmit }: Props) {
 
   return (
     <div className="space-y-4">
+      {draft && (
+        <div role="status" className="space-y-1 rounded-lg border border-blue-200 bg-blue-50 p-3 text-base text-gray-800">
+          <p className="font-medium">{t(`recognition.source.${draft.origin}`)}</p>
+          <p>{t('recognition.checkPackage')}</p>
+          {draft.evidence && (
+            <p className="text-sm break-words text-gray-600">{t('recognition.evidence', { text: draft.evidence })}</p>
+          )}
+          {draft.origin === 'barcode' && (
+            <>
+              <p className="text-sm text-gray-600">{t('recognition.offCredit')}</p>
+              {draft.barcode && (
+                <a
+                  href={`https://world.openfoodfacts.org/product/${draft.barcode}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm text-blue-700 underline"
+                >
+                  {t('recognition.offLink')}
+                </a>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {draft?.warnings.map((w) => (
+        <p key={w} role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-900">
+          {t(`warning.${w}`)}
+        </p>
+      ))}
       <div>
         <p className="mb-1 text-base font-medium text-gray-800">{t('food.label.modeTitle')}</p>
         <div className="flex gap-2">{MODES.map(modeBtn)}</div>

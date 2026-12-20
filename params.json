@@ -37,6 +37,19 @@
     "debounce_ms": 300
   },
 
+  "recognition": {
+    "_comment": "拍照识别（PRD 3.4，T30）。nutrition_photo_enabled：是否显示“拍营养表”入口（T30.3；2026-12-21 实测免费文字识别会丢小数点，如 2.5 g 读成 25 g，用户决定暂缓，保持 false；为 false 时构建也不复制文字识别文件）；food_photo_enabled：是否显示“拍食物”入口（T30.4 大模型识别，未实现前保持 false）；image_max_px：照片在浏览器里先缩到长边不超过这么多像素再识别；ocr_languages：营养表文字识别使用的语言数据（tesseract 语言代码，文件放在本站 frontend/public/ocr/）。",
+    "nutrition_photo_enabled": false,
+    "food_photo_enabled": false,
+    "image_max_px": 1600,
+    "ocr_languages": ["eng", "chi_sim"]
+  },
+
+  "barcode": {
+    "_comment": "扫条码（T30.2）：后端向 Open Food Facts 查询的超时秒数，超时返回 BARCODE_LOOKUP_FAILED。",
+    "lookup_timeout_s": 5
+  },
+
   "initial_settings": {
     "_comment": "医生提供的初始值（PRD 2.6、3.5）：用户第一次打开、或在设置页点“恢复初始设置”时填入设置页，之后用户可以随意修改。只有前端使用；后端计算不使用任何默认值，每次请求必须带齐参数。必须落在 input_ranges 内，dose_min <= dose_max。",
     "icr_strong": 5,

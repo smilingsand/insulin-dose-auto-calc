@@ -7,9 +7,9 @@ import ItemWeightFields from '../components/ItemWeightFields'
 import LabelInput from '../components/LabelInput'
 import MealItemRow from '../components/MealItemRow'
 import NumberField from '../components/NumberField'
-import PhotoPlaceholder from '../components/PhotoPlaceholder'
 import ResultCard from '../components/ResultCard'
 import SelectedFoodCard from '../components/SelectedFoodCard'
+import PhotoTab from '../components/photo/PhotoTab'
 import type { Language } from '../i18n'
 import { buildCalculateRequest, isCounted, validateBg } from '../lib/calcRequest'
 import { mealItemName } from '../lib/foodName'
@@ -19,6 +19,7 @@ import { BG_HYPO_BELOW, MAX_ITEMS } from '../params'
 import { useSettings } from '../state/SettingsContext'
 import type { Meal } from '../state/useMeal'
 import { mealItemFromHit, type CalculateRequest, type CalculateResponse, type IcrMode, type MealItem } from '../types/food'
+import type { LabelDraft, RecognitionResult } from '../types/recognition'
 
 interface Props {
   meal: Meal
@@ -26,6 +27,7 @@ interface Props {
 }
 
 type Tab = 'search' | 'label' | 'photo'
+const LABEL_TAB: Tab = 'label'
 
 interface Outcome {
   key: string // 发出请求时的输入快照；输入一变，旧结果就不再显示（避免看到与当前输入不符的剂量）
@@ -59,6 +61,8 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const lang = i18n.language as Language
   const { settings, isComplete } = useSettings()
   const [tab, setTab] = useState<Tab>('search')
+  // 扫条码 / 拍营养表的预填（T30）：显示在“标签”页，用户核对后才加入；key 用来让标签输入按新预填重新开始
+  const [draft, setDraft] = useState<{ value: LabelDraft; key: number } | null>(null)
   const [adding, setAdding] = useState(false) // 已有食品时，添加区收成一个按钮，点开才显示标签页
   const [confirmClear, setConfirmClear] = useState(false)
   const [focusOnExpand, setFocusOnExpand] = useState(false) // 用户加入/展开食品后，光标放进重量框（返回本页时不抢焦点）
@@ -70,7 +74,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const tabs: { id: Tab; enabled: boolean }[] = [
     { id: 'search', enabled: true },
     { id: 'label', enabled: true },
-    { id: 'photo', enabled: false },
+    { id: 'photo', enabled: true },
   ]
 
   const bgError = validateBg(meal.bg)
@@ -105,8 +109,24 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
     if (outcome?.response) resultRef.current?.scrollIntoView?.({ block: 'start' })
   }, [outcome])
 
+  const selectTab = (id: Tab) => {
+    setTab(id)
+    setDraft(null)
+  }
+
+  const manualLabel = () => selectTab(LABEL_TAB)
+
+  const onRecognition = (result: RecognitionResult) => {
+    if (result.kind === 'labelDraft') {
+      setDraft((d) => ({ value: result.draft, key: (d?.key ?? 0) + 1 }))
+      setTab(LABEL_TAB)
+    }
+    // result.kind === 'candidates'：T30.4（拍食物）实现时在这里显示候选，用户确认后转为 source: 'database'
+  }
+
   const addItem = (item: MealItem) => {
     if (meal.addItem(item) === null) return
+    setDraft(null)
     setAdding(false)
     setConfirmClear(false)
     setFocusOnExpand(true)
@@ -254,12 +274,12 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
                 role="tab"
                 aria-selected={tab === id}
                 disabled={!enabled}
-                onClick={() => setTab(id)}
+                onClick={() => selectTab(id)}
                 className={`min-h-11 flex-1 rounded-md px-2 text-base ${
                   tab === id ? 'bg-white font-medium text-blue-700 shadow-sm' : 'text-gray-600'
                 } disabled:text-gray-400`}
               >
-                {id === 'photo' ? <PhotoPlaceholder /> : t(`food.tab.${id}`)}
+                {t(`food.tab.${id}`)}
               </button>
             ))}
           </div>
@@ -268,8 +288,10 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
               datasetId={settings.datasetId}
               onSelect={(hit) => addItem(mealItemFromHit(settings.datasetId, hit))}
             />
+          ) : tab === 'label' ? (
+            <LabelInput key={draft?.key ?? 0} draft={draft?.value} onSubmit={addItem} />
           ) : (
-            tab === 'label' && <LabelInput onSubmit={addItem} />
+            <PhotoTab onResult={onRecognition} onManual={manualLabel} />
           )}
         </section>
       )}

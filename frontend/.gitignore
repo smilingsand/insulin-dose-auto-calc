@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 识别库文件，由 scripts/copy-recognition-assets.mjs 从 node_modules 复制（T30）
+public/ocr/
+public/barcode/

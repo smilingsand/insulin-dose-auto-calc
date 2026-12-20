@@ -74,6 +74,19 @@ class Search(_Section):
     debounce_ms: int = Field(ge=0)  # 只有前端使用，放在这里是为了保持单一来源
 
 
+class Recognition(_Section):
+    """拍照识别（T30）。只有前端使用，放在这里是为了保持单一来源并在启动时校验。"""
+
+    nutrition_photo_enabled: bool
+    food_photo_enabled: bool
+    image_max_px: int = Field(ge=200)
+    ocr_languages: tuple[str, ...] = Field(min_length=1)
+
+
+class Barcode(_Section):
+    lookup_timeout_s: Decimal = Field(gt=0, le=30)
+
+
 class DataPipeline(_Section):
     sugar_alcohol_min_diff_g: Decimal = Field(gt=0)
 
@@ -96,6 +109,8 @@ class Params(_Section):
     dose: Dose
     meal: Meal
     search: Search
+    recognition: Recognition
+    barcode: Barcode
     initial_settings: InitialSettings
     data_pipeline: DataPipeline
 

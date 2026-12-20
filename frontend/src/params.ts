@@ -33,3 +33,11 @@ export function inRange(key: RangeKey, value: number): boolean {
   return (min_inclusive ? value >= min : value > min) && value <= max
 }
 export const SEARCH_DEBOUNCE_MS: number = raw.search.debounce_ms
+
+// 拍照识别（T30）：拍营养表入口开关（T30.3 暂缓）、拍食物入口开关（T30.4 之前为 false）、照片缩放上限、文字识别语言
+export const RECOGNITION = {
+  nutritionPhotoEnabled: raw.recognition.nutrition_photo_enabled as boolean,
+  foodPhotoEnabled: raw.recognition.food_photo_enabled as boolean,
+  imageMaxPx: raw.recognition.image_max_px,
+  ocrLanguages: raw.recognition.ocr_languages,
+} as const

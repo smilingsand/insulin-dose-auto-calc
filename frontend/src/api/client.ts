@@ -1,5 +1,6 @@
 // 所有后端调用集中在这里
 import type { CalculateRequest, CalculateResponse, SearchResponse } from '../types/food'
+import type { BarcodeResponse } from '../types/recognition'
 
 export interface HealthResponse {
   status: string
@@ -54,4 +55,9 @@ export function calculateDose(body: CalculateRequest): Promise<CalculateResponse
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+// 扫条码（T30.2）：后端向 Open Food Facts 查询，只发送条码数字
+export function lookupBarcode(code: string): Promise<BarcodeResponse> {
+  return request<BarcodeResponse>(`/api/barcode/${encodeURIComponent(code)}`)
 }

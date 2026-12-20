@@ -30,6 +30,9 @@ export default function SelectedFoodCard({ item, onRemove, visibleNutrients = []
           <p className="text-base font-semibold text-gray-900">{name.primary}</p>
           {name.secondary && <p className="text-sm text-gray-600">{name.secondary}</p>}
           <p className="mt-1 text-base text-gray-800">{t('food.carbPer100g', { value: formatNumber(item.carbPer100g) })}</p>
+          {item.source === 'label' && item.origin && (
+            <p className="text-sm text-gray-600">{t(`food.origin.${item.origin}`)}</p>
+          )}
           {item.source === 'label' && item.perServing && (
             <p className="text-sm text-gray-600">
               {t('food.label.fromServing', {

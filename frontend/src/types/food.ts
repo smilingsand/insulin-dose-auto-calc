@@ -1,4 +1,5 @@
 import type { NutrientKey } from '../nutrients'
+import type { LabelDraftOrigin } from './recognition'
 
 export type Nutrients = Partial<Record<NutrientKey, number | null>>
 
@@ -50,6 +51,8 @@ export type MealItem =
       perServing?: { weightG: number; carbG: number }
       // 按"每份"填写时，用户输入的是份数；重量 weightG = 份数 × 每份重量（由 useMeal 精确算出）
       servings?: number | null
+      // 由扫条码 / 拍营养表预填后加入的（T30），只用于显示来源，不发给后端
+      origin?: LabelDraftOrigin
       weightG: number | null
     }
 
