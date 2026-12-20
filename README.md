@@ -1,45 +1,83 @@
-# Mealtime_Insulin_Dose
+# Mealtime Insulin Dose
 
-根据食品碳水、当前血糖和用户设定的 ICR/ISF/目标血糖，计算餐时短效胰岛素剂量的轻量网页工具。
-需求见 `proj-info/PRD.md`，架构见 `proj-info/ARCHITECTURE.md`，任务见 `proj-info/TASKS.md`。
+**English** | [中文](README-CN.md)
 
-> 本工具只是辅助计算，不能替代医生的建议。
+> **⚠️ For reference only. This calculation does not replace your doctor's advice.**
+> This tool is not a medical device. Every parameter (ICR, ISF, target blood glucose, dose limits) must be confirmed by a doctor. Consult your doctor before setting them.
 
-## 本地运行
+## What it is
 
-需要 [uv](https://docs.astral.sh/uv/) 和 Node.js LTS。
+A small web tool that helps you quickly work out a short-acting insulin dose: choose the food, enter its weight and your current blood glucose, and it uses the parameters your doctor gave you to calculate the **short-acting insulin dose** for this meal.
 
-```bash
-uv sync                      # 安装后端依赖（自动下载 .python-version 指定的 Python）
+- One website that **works on computers and phones**; on a phone you can "Add to Home Screen" and open it like an app.
+- No sign-up, no account, no history; your settings are kept only in your own browser.
+- English and Chinese screens; switch at any time.
+
+## Use it online
+
+Open it in any browser: **<https://insulin-dose-auto-calc.vercel.app/>** (computer or phone, nothing to install).
+Before using it for the first time, read the [User Guide](docs/user-guide.md) and confirm the parameters on the settings page with your doctor.
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| Food search | Two food composition tables are available; choose one and search by food name: Australia's AUSNUT 2023 (about 3,700 foods) and the China food composition table (about 1,350 foods). Search in English or Chinese; small typos are tolerated. |
+| Package labels | Enter packaged food straight from its label: carbohydrate per 100 g, or serving size and carbohydrate per serving. |
+| Photo recognition of packages | Take one photo of the package: the barcode is looked up in Open Food Facts first; if that gives no carbohydrate, the nutrition table is read. The carbohydrate is filled into **Label** for you to check before using (values from the nutrition table must be ticked as checked). You can also type the barcode number. Photos are not uploaded. |
+| Dose calculation | Formula: `dose = round down(carbohydrate ÷ ICR + (current blood glucose − target blood glucose) ÷ ISF)`; a negative result is 0. ICR has two settings, "Strong" and "Weak". |
+| Several foods per meal | Up to 10 foods per meal, added or removed at any time; their carbohydrate is added up into "Total carbohydrate", which is used for the dose. Foods without a valid weight are not counted and are flagged in red. |
+| Safety | No dose when blood glucose is below 4.0 mmol/L; a result outside your own limits is flagged, never changed; a note when rounding drops a fair amount; warnings for foods with sugar alcohols or without fibre data. |
+| Nutrition information | Optionally show energy, protein, fat, carbohydrate, dietary fibre and sodium, for reference only. |
+
+## Not yet available
+
+- Recognising a meal (dishes) from a photo (later in phase 3; the interfaces are already in place).
+- Accounts and logins, cloud sync, history, a native phone app.
+
+## Documentation
+
+| Document | For | Contents |
+|---|---|---|
+| [User Guide](docs/user-guide.md) | Everyone who uses it | First-time setup, calculating a meal, what the messages mean, adding to the home screen |
+| [How It Works](docs/how-it-works.md) | Doctors, family, anyone who wants the details | Formula, examples, safety limits, how food data is chosen, what the tool does not consider |
+| [How the System Is Built](docs/architecture.md) | Anyone curious about the structure | Overall structure, folders, food data sources, the parameter file, future extensions |
+| [Development Guide](docs/development.md) | Anyone who wants to check or change the program | Check commands, common changes, updating food data, commit conventions |
+| [Installation and Running Guide](docs/deployment.md) | Anyone who wants to run it on their own computer | Downloading, installing, starting, and connecting a computer browser and a phone |
+
+Chinese versions have the same file names with a `-CN` suffix (for example `docs/user-guide-CN.md`).
+
+## Quick start (run it on your own computer)
+
+You don't need this to use the tool; just open the address above.
+
+1. **Download the code**: on the [GitHub project page](https://github.com/smilingsand/insulin-dose-auto-calc), click the green **Code** button and choose **Download ZIP**, then extract it;
+   or with Git: `git clone https://github.com/smilingsand/insulin-dose-auto-calc.git`
+2. Install [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) (LTS).
+3. Open a terminal in the project folder and run:
+
+```
+uv sync
 npm --prefix frontend install
-
-npm run dev:api              # 终端 1：后端，http://localhost:8000
-npm run dev                  # 终端 2：前端，http://localhost:5173（/api 代理到 8000）
+npm run dev:api     # terminal 1: backend
+npm run dev         # terminal 2: frontend, then open http://localhost:5173 in a browser
 ```
 
-### 用手机访问本地开发服务
+Every step is explained in detail, including how to connect a phone, in the [Installation and Running Guide](docs/deployment.md).
 
-手机和电脑在同一个 Wi-Fi 下，前端用 `--host` 启动，再用手机浏览器打开电脑的局域网地址（`http://<电脑IP>:5173`）：
+## Tech stack (in brief)
 
-```bash
-npm --prefix frontend run dev -- --host
-```
+- Frontend: React + TypeScript + Tailwind CSS;
+- Backend: Python + FastAPI; hosted on Vercel (free plan).
 
-`/api` 仍由 Vite 代理到电脑上的 8000 端口，手机不需要直接访问后端。电脑防火墙可能需要放行 5173 端口。
-"添加到主屏幕"后以独立窗口打开（PWA：`frontend/public/manifest.webmanifest`，图标由 `uv run python scripts/make_icons.py` 生成）。
-本地 http 地址在 iOS 上可以添加到主屏幕；Android Chrome 的"安装应用"需要 https，线上部署后可用。
+## Data sources
 
-## 检查
+- AUSNUT 2023: food nutrient data published by Food Standards Australia New Zealand (FSANZ) (<https://www.foodstandards.gov.au/science-data/food-nutrient-databases/ausnut/data-files>).
+- China food composition table: food composition data from the Chinese Nutrition Society (<https://nlc.chinanutri.cn/fq>).
+- Open Food Facts: the open food database queried for barcodes (<https://world.openfoodfacts.org>), used under the ODbL licence and maintained by volunteers.
+- Food names in the second language were translated by AI and a few may be inaccurate; this never affects the carbohydrate values.
+- The original spreadsheets are not included in the repository. How the carbohydrate value is chosen is described in section 4 of [How It Works](docs/how-it-works.md).
 
-```bash
-uv run ruff check && uv run pytest         # 后端
-npm --prefix frontend run lint
-npm --prefix frontend run typecheck
-npm --prefix frontend run test
-```
+## License
 
-根目录 `npm run lint` / `npm run test` 会依次运行上面两端的检查。
-
-## 构建与部署
-
-`npm run build` 构建前端静态资源。Vercel 部署说明在 T15 完成后补充。
+[MIT](LICENSE). The software is provided "as is", without responsibility for the consequences of its use; rights to the food data belong to their respective sources.

@@ -72,7 +72,7 @@ npm run dev         # 终端 2：前端，然后浏览器打开 http://localhost
 
 ## 数据来源
 
-- AUSNUT 2023：澳大利亚食品标准局（FSANZ）发布的食品营养成分数据(https://www.foodstandards.gov.au/science-data/food-nutrient-databases/ausnut/data-files?utm_source=chatgpt.com) 。
+- AUSNUT 2023：澳大利亚食品标准局（FSANZ）发布的食品营养成分数据（https://www.foodstandards.gov.au/science-data/food-nutrient-databases/ausnut/data-files） 。
 - 中国食物成分表：中国营养学会的食物成分数据 (https://nlc.chinanutri.cn/fq) 。
 - Open Food Facts：扫条码时查询的开放食品库（https://world.openfoodfacts.org），数据按 ODbL 许可使用，由志愿者录入。
 - 食品名称的另一种语言由 AI 翻译，可能有个别不准确，不影响碳水数值。
