@@ -277,9 +277,9 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       {totalCarb !== null && (
         <div className="border-t border-gray-200 pt-3">
           <div className="flex min-h-11 items-center gap-3">
-            <div className="flex flex-1 items-center justify-between gap-2 text-base font-semibold text-gray-900">
-              <span>{t('calc.totalCarb')}</span>
-              <output data-testid="total-carb">{`${formatNumber(totalCarb, 1)} ${t('unit.g')}`}</output>
+            <div className="flex flex-1 items-baseline gap-2 text-gray-900">
+              <span className="text-base font-semibold">{t('calc.totalCarb')}</span>
+              <output data-testid="total-carb" className="text-xl font-bold">{`${formatNumber(totalCarb, 1)} ${t('unit.g')}`}</output>
             </div>
             {!adding && (
               <button
