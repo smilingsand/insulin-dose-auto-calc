@@ -158,7 +158,7 @@ describe('parseNutritionText', () => {
 
   test('P14 cross-check: consistent per-serving and per-100 g values give no warning', () => {
     const eu2 = 'Nutrition per 100 g | per portion (30 g)\nCarbohydrate 62.3 g 18.7 g\nof which sugars 3.1 g 0.9 g'
-    expect(draftOf(eu2)).toMatchObject({ carbPer100g: 62.3, servingWeightG: 30, warnings: [] })
+    expect(draftOf(eu2)).toMatchObject({ carbPer100g: 62.3, servingWeightG: 30, carbPerServing: 18.7, warnings: [] })
   })
 
   test('full-width digits and units are normalised', () => {
@@ -182,13 +182,13 @@ describe('barcode helpers', () => {
     warnings: [],
   }
 
-  test('barcode result becomes a per-100 g draft with brand and name', () => {
+  test('barcode result with both kinds fills both, per 100 g first, with brand and name', () => {
     expect(draftFromBarcode(resp)).toEqual({
       origin: 'barcode',
       mode: 'per100g',
       carbPer100g: 2.5,
-      servingWeightG: null,
-      carbPerServing: null,
+      servingWeightG: 25,
+      carbPerServing: 0.625,
       name: 'PHILADELPHIA CREAM CHEESE',
       barcode: '9300650430419',
       evidence: null,
@@ -202,6 +202,12 @@ describe('barcode helpers', () => {
       servingWeightG: 25,
       carbPerServing: 0.625,
       name: 'Philadelphia cream cheese',
+    })
+  })
+
+  test('barcode result with only per 100 g leaves per serving empty', () => {
+    expect(draftFromBarcode({ ...resp, serving_weight_g: null })).toMatchObject({
+      mode: 'per100g', carbPer100g: 2.5, servingWeightG: null, carbPerServing: null,
     })
   })
 

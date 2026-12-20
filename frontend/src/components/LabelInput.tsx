@@ -16,12 +16,22 @@ interface Props {
 const MODES = ['per100g', 'perServing'] as const
 type Mode = (typeof MODES)[number]
 
+// 有预填时只提供识别到数值的填法（2026-12-21 用户要求）；没有预填或两种都没识别到时两种都提供
+function modesFor(draft?: LabelDraft): readonly Mode[] {
+  if (!draft) return MODES
+  const found = MODES.filter((m) =>
+    m === 'per100g' ? draft.carbPer100g !== null : draft.carbPerServing !== null && draft.servingWeightG !== null,
+  )
+  return found.length > 0 ? found : MODES
+}
+
 // 包装配比表输入（PRD 3.3）：直接填"每100g碳水"，或填"每份重量 + 每份碳水"自动换算；名称可选，仅用于显示。
 // 产出 source: 'label' 的 MealItem（ARCHITECTURE 5.2）。
 export default function LabelInput({ onSubmit, draft }: Props) {
   const { t } = useTranslation()
   const nameId = useId()
-  const [mode, setMode] = useState<Mode>(draft?.mode ?? 'per100g')
+  const modes = modesFor(draft)
+  const [mode, setMode] = useState<Mode>(draft && modes.includes(draft.mode) ? draft.mode : modes[0])
   const [name, setName] = useState(draft?.name ?? '')
   const [per100g, setPer100g] = useState<number | null>(draft?.carbPer100g ?? null)
   const [servingWeight, setServingWeight] = useState<number | null>(draft?.servingWeightG ?? null)
@@ -99,10 +109,12 @@ export default function LabelInput({ onSubmit, draft }: Props) {
           {t(`warning.${w}`)}
         </p>
       ))}
-      <div>
-        <p className="mb-1 text-base font-medium text-gray-800">{t('food.label.modeTitle')}</p>
-        <div className="flex gap-2">{MODES.map(modeBtn)}</div>
-      </div>
+      {modes.length > 1 && (
+        <div>
+          <p className="mb-1 text-base font-medium text-gray-800">{t('food.label.modeTitle')}</p>
+          <div className="flex gap-2">{modes.map(modeBtn)}</div>
+        </div>
+      )}
 
       {mode === 'per100g' ? (
         <NumberField

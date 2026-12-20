@@ -126,6 +126,36 @@ test('C02–C05 barcode fills in the Label form; nothing is added until the user
   expect(screen.queryByTestId('result')).not.toBeInTheDocument()
 })
 
+test('C16 only the kinds of value that were recognised are offered', async () => {
+  mockFetch(
+    { status: 200, body: CHEESE }, // 每 100 g 和每份都有
+    { status: 200, body: { ...CHEESE, serving_weight_g: null, carb_per_serving: null } }, // 只有每 100 g
+    { status: 200, body: { ...CHEESE, carb_per_100g: null } }, // 只有每份
+  )
+  await openPhoto()
+  await lookUp()
+  expect(screen.getByLabelText('Carbohydrate per 100 g')).toHaveValue('2.5')
+  await userEvent.click(screen.getByRole('button', { name: 'Per serving' }))
+  expect(screen.getByLabelText('Serving size')).toHaveValue('25')
+  expect(screen.getByLabelText('Carbohydrate per serving')).toHaveValue('0.625')
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Photo' }))
+  await lookUp()
+  expect(screen.getByLabelText('Carbohydrate per 100 g')).toHaveValue('2.5')
+  expect(screen.queryByRole('button', { name: 'Per serving' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Photo' }))
+  await lookUp()
+  expect(screen.getByLabelText('Carbohydrate per serving')).toHaveValue('0.625')
+  expect(screen.queryByRole('button', { name: 'Per 100 g' })).not.toBeInTheDocument()
+
+  // 手工填写：两种都提供
+  await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
+  expect(screen.getByRole('button', { name: 'Per serving' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Per 100 g' })).toBeInTheDocument()
+})
+
 test('C06/R01 a barcode read from the photo is looked up; the nutrition table is not read', async () => {
   const fetchMock = mockFetch()
   decodeBarcode.mockResolvedValue(CODE)

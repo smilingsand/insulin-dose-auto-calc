@@ -148,7 +148,15 @@ export function parseNutritionText(text: string): NutritionParseResult {
         : warnings
     return {
       ok: true,
-      draft: { ...base, warnings: checked, mode: 'per100g', carbPer100g: r.carbPer100g, servingWeightG: servingG, carbPerServing: null },
+      draft: {
+        ...base,
+        warnings: checked,
+        mode: 'per100g',
+        carbPer100g: r.carbPer100g,
+        servingWeightG: servingG,
+        // 同一行有准确的每份数值、且知道每份重量时，也预填“每份”
+        carbPerServing: servingG !== null ? r.servingExact : null,
+      },
     }
   }
   if (r.ok && r.mode === 'perServing') {
