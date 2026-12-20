@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { draftFromBarcode } from './barcodeDraft'
 import { isGtinFormat } from './gtin'
-import { NUTRITION_MAY_INCLUDE_FIBER, parseNutritionText } from './nutritionParse'
+import { NUTRITION_INCONSISTENT, NUTRITION_MAY_INCLUDE_FIBER, parseNutritionText } from './nutritionParse'
 
 // 样本 1：澳洲奶酪（proj-info/source/t30-samples/au-philly-cream-cheese.jpg）
 const AU_CHEESE = `NUTRITION INFORMATION
@@ -147,6 +147,18 @@ describe('parseNutritionText', () => {
     expect(errorOf('Average quantity per 100 mL\nCarbohydrate 10.6 g')).toBe('NUTRITION_COLUMN_UNKNOWN')
     // 只有每份、找不到每份重量
     expect(errorOf('Amount per serving\nTotal Carbohydrate 37g 13%')).toBe('NUTRITION_NO_SERVING_SIZE')
+  })
+
+  test('P13 cross-check: per serving and per 100 g disagree (decimal point lost) → warning, value still pre-filled', () => {
+    const misread = AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 0.6 g 1% 25 g')
+    expect(draftOf(misread)).toMatchObject({ carbPer100g: 25, warnings: [NUTRITION_INCONSISTENT] })
+    // 读对时一致，没有提示
+    expect(draftOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 0.6 g 1% 2.5 g')).warnings).toEqual([])
+  })
+
+  test('P14 cross-check: consistent per-serving and per-100 g values give no warning', () => {
+    const eu2 = 'Nutrition per 100 g | per portion (30 g)\nCarbohydrate 62.3 g 18.7 g\nof which sugars 3.1 g 0.9 g'
+    expect(draftOf(eu2)).toMatchObject({ carbPer100g: 62.3, servingWeightG: 30, warnings: [] })
   })
 
   test('full-width digits and units are normalised', () => {

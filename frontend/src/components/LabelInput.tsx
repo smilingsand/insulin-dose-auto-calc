@@ -26,6 +26,9 @@ export default function LabelInput({ onSubmit, draft }: Props) {
   const [per100g, setPer100g] = useState<number | null>(draft?.carbPer100g ?? null)
   const [servingWeight, setServingWeight] = useState<number | null>(draft?.servingWeightG ?? null)
   const [servingCarb, setServingCarb] = useState<number | null>(draft?.carbPerServing ?? null)
+  // 营养表识别可能读错（如丢小数点），预填自营养表时必须勾选“已核对”才能使用（T30 E2）
+  const needsCheck = draft?.origin === 'nutritionScan'
+  const [checked, setChecked] = useState(false)
 
   // 当前填法得到的每100g碳水（未舍入）；null 表示还不能换算
   const converted =
@@ -36,9 +39,10 @@ export default function LabelInput({ onSubmit, draft }: Props) {
         : null
   const outOfRange = converted !== null && !inRange('carb_per_100g', converted)
   const valid = converted !== null && !outOfRange
+  const canUse = valid && (!needsCheck || checked)
 
   const submit = () => {
-    if (!valid) return
+    if (!canUse) return
     const trimmed = name.trim()
     onSubmit({
       source: 'label',
@@ -75,19 +79,17 @@ export default function LabelInput({ onSubmit, draft }: Props) {
           {draft.evidence && (
             <p className="text-sm break-words text-gray-600">{t('recognition.evidence', { text: draft.evidence })}</p>
           )}
-          {draft.origin === 'barcode' && (
+          {draft.barcode && (
             <>
               <p className="text-sm text-gray-600">{t('recognition.offCredit')}</p>
-              {draft.barcode && (
-                <a
-                  href={`https://world.openfoodfacts.org/product/${draft.barcode}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm text-blue-700 underline"
-                >
-                  {t('recognition.offLink')}
-                </a>
-              )}
+              <a
+                href={`https://world.openfoodfacts.org/product/${draft.barcode}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-blue-700 underline"
+              >
+                {t('recognition.offLink')}
+              </a>
             </>
           )}
         </div>
@@ -163,9 +165,21 @@ export default function LabelInput({ onSubmit, draft }: Props) {
         />
       </div>
 
+      {needsCheck && (
+        <label className="flex min-h-11 items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-gray-900">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => setChecked(e.target.checked)}
+            className="mt-1 h-5 w-5 shrink-0"
+          />
+          <span>{t('recognition.confirmCheck')}</span>
+        </label>
+      )}
+
       <button
         type="button"
-        disabled={!valid}
+        disabled={!canUse}
         onClick={submit}
         className="min-h-11 w-full rounded-lg border border-blue-700 bg-white px-4 text-base font-medium text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
       >

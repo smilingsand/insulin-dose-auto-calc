@@ -1,72 +1,70 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RECOGNITION } from '../../params'
+import { recognizePhoto, type PhotoFailure, type PhotoStage } from '../../lib/photoRecognition'
 import type { LabelDraft, RecognitionResult } from '../../types/recognition'
-import BarcodeScan from './BarcodeScan'
-import NutritionScan from './NutritionScan'
+import ManualBarcode from './ManualBarcode'
+import PhotoButton from './PhotoButton'
+import RecognitionFallback from './RecognitionFallback'
 
 interface Props {
   onResult: (result: RecognitionResult) => void
   onManual: () => void // 切到“标签”手工填写
 }
 
-const MODES = ['barcode', 'nutrition'] as const
-type Mode = (typeof MODES)[number]
-const VISIBLE_MODES: readonly Mode[] = RECOGNITION.nutritionPhotoEnabled ? MODES : [MODES[0]]
+type Failure = { lines: string[]; evidence: string | null }
 
-// “拍照”标签页（PRD 3.4，T30）：扫条码 / 拍营养表（T30.3，暂缓，开关关闭时不显示）/ 拍食物（T30.4，开关关闭时不显示）。
-// 前两种的结果是预填“标签”的 LabelDraft；拍食物将来返回食品表候选（RecognitionResult 的 candidates）。
+// “拍照”标签页（PRD 3.4，T30 第二版）：只拍一张照片，不让用户选择拍什么；
+// 先找条码，再识别营养表，再（T30.4）识别食物，见 lib/photoRecognition.ts。另可手动输入条码数字。
 export default function PhotoTab({ onResult, onManual }: Props) {
-  const { t } = useTranslation()
-  const [mode, setMode] = useState<Mode | null>(null)
-  const toLabel = (draft: LabelDraft) => onResult({ kind: 'labelDraft', draft })
-  const tryNutrition = () => setMode(MODES[1])
+  const { t, i18n } = useTranslation()
+  const [stage, setStage] = useState<PhotoStage | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
 
-  if (mode === null) {
-    const choice = (m: Mode) => (
-      <button
-        key={m}
-        type="button"
-        onClick={() => setMode(m)}
-        className="flex min-h-14 w-full flex-col items-start justify-center rounded-lg border border-blue-200 bg-white px-4 py-2 text-left"
-      >
-        <span className="text-base font-medium text-blue-700">{t(`recognition.mode.${m}`)}</span>
-        <span className="text-sm text-gray-600">{t(`recognition.mode.${m}Hint`)}</span>
-      </button>
-    )
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-gray-600">{t('recognition.intro')}</p>
-        {VISIBLE_MODES.map(choice)}
-        {RECOGNITION.foodPhotoEnabled && (
-          // T30.4 预留：实现后改为进入拍食物流程
-          <button
-            type="button"
-            disabled
-            className="flex min-h-14 w-full flex-col items-start justify-center rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-left"
-          >
-            <span className="text-base font-medium text-gray-500">{t('recognition.mode.food')}</span>
-            <span className="text-sm text-gray-500">{t('food.photo.comingSoon')}</span>
-          </button>
-        )}
-      </div>
-    )
+  const reason = (code: string) => t(i18n.exists(`error.${code}`) ? `error.${code}` : 'error.UNKNOWN_ERROR')
+  const describe = (f: PhotoFailure): Failure => ({
+    lines: [
+      t('recognition.photo.failed'),
+      f.barcode.code === null
+        ? t('recognition.photo.noBarcode')
+        : t('recognition.photo.barcodeResult', { code: f.barcode.code, reason: reason(f.barcode.error ?? 'UNKNOWN_ERROR') }),
+      ...(f.nutrition ? [t('recognition.photo.nutritionResult', { reason: reason(f.nutrition.error) })] : []),
+      t('recognition.photo.retryTip'),
+    ],
+    evidence: f.nutrition?.evidence ?? null,
+  })
+
+  const onPhoto = async (file: File) => {
+    setFailure(null)
+    try {
+      const outcome = await recognizePhoto(file, setStage)
+      if (outcome.ok) onResult(outcome.result)
+      else setFailure(describe(outcome.failure))
+    } finally {
+      setStage(null)
+    }
   }
+  const toLabel = (draft: LabelDraft) => onResult({ kind: 'labelDraft', draft })
+  const manualError = (key: string) => setFailure({ lines: [t(key)], evidence: null })
 
   return (
     <div className="space-y-3">
-      <button type="button" onClick={() => setMode(null)} className="min-h-11 rounded-lg px-1 text-base text-blue-700">
-        {t('recognition.otherWay')}
-      </button>
-      {mode === 'barcode' ? (
-        <BarcodeScan
-          onDraft={toLabel}
-          onTryNutrition={RECOGNITION.nutritionPhotoEnabled ? tryNutrition : undefined}
-          onManual={onManual}
-        />
-      ) : (
-        <NutritionScan onDraft={toLabel} onManual={onManual} />
+      <p className="text-sm text-gray-600">{t('recognition.intro')}</p>
+      <p className="text-sm text-gray-600">{t('recognition.photo.tip')}</p>
+      <PhotoButton label={t('recognition.photo.take')} disabled={stage !== null} onFile={onPhoto} />
+      {stage && (
+        <p role="status" className="text-base text-gray-700">
+          {t(`recognition.photo.stage.${stage}`)}
+        </p>
       )}
+      {failure && <RecognitionFallback lines={failure.lines} evidence={failure.evidence} onManual={onManual} />}
+      <ManualBarcode
+        disabled={stage !== null}
+        onDraft={(draft) => {
+          setFailure(null)
+          toLabel(draft)
+        }}
+        onError={manualError}
+      />
     </div>
   )
 }

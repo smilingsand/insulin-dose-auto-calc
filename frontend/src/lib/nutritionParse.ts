@@ -4,7 +4,8 @@
 //   - 只认带 g / 克 单位的数（%、kJ、kcal、mg 一律不用；没有单位的数字不用，防止 2.5g 被识别成 2.59）；
 //   - 带“<”的数不是精确值；超出 carb_per_100g 范围不预填；几行碳水互相矛盾不预填；
 //   - 列：每 100 g（不含每 100 mL）/ 每份，按表头出现顺序对应；判断不了就不预填；
-//   - 美式标签（Total Carbohydrate + Dietary Fiber）加“可能含纤维”提示，数值不改（T30 D4）。
+//   - 美式标签（Total Carbohydrate + Dietary Fiber）加“可能含纤维”提示，数值不改（T30 D4）；
+//   - 交叉校验（T30 E5）：同一行有准确的每份和每 100 g、且知道每份重量时，两者对不上就加“可能识别错了”提示（不阻止）。
 import { carbPer100gFromServing } from './labelCarb'
 import { inRange } from '../params'
 import type { LabelDraft } from '../types/recognition'
@@ -22,6 +23,17 @@ export type NutritionParseResult =
   | { ok: false; error: NutritionParseError; evidence: string | null }
 
 export const NUTRITION_MAY_INCLUDE_FIBER = 'NUTRITION_MAY_INCLUDE_FIBER'
+export const NUTRITION_INCONSISTENT = 'NUTRITION_INCONSISTENT'
+
+// 标签上每份碳水通常取整到 1 g 以内：按 ±0.5 g 推算每 100 g 的合理区间，再各放宽 10%
+const SERVING_ROUNDING_G = 0.5
+const CROSS_CHECK_SLACK = 0.1
+
+function consistent(per100: number, perServing: number, servingG: number): boolean {
+  const lo = (Math.max(0, perServing - SERVING_ROUNDING_G) * 100) / servingG
+  const hi = ((perServing + SERVING_ROUNDING_G) * 100) / servingG
+  return per100 >= lo * (1 - CROSS_CHECK_SLACK) && per100 <= hi * (1 + CROSS_CHECK_SLACK)
+}
 
 const CARB_LINE = /carbohydrate|碳水化合物/i
 const NOT_CARB_LINE = /sugar|糖|of which|其中|fib(?:re|er)|纤维/i
@@ -79,7 +91,7 @@ function servingSize(text: string): number | null {
 }
 
 type LineResult =
-  | { ok: true; mode: 'per100g'; carbPer100g: number }
+  | { ok: true; mode: 'per100g'; carbPer100g: number; servingExact: number | null }
   | { ok: true; mode: 'perServing'; carbPerServing: number }
   | { ok: false; error: NutritionParseError }
 
@@ -90,11 +102,13 @@ function parseCarbLine(line: string, columns: Column[]): LineResult {
   if (columns.length === 0 || values.length !== columns.length) return { ok: false, error: 'NUTRITION_COLUMN_UNKNOWN' }
   const byColumn = new Map(columns.map((c, i) => [c, values[i]]))
   const per100 = byColumn.get('per100g')
+  const serving = byColumn.get('perServing')
   if (per100) {
     if (per100.lessThan) return { ok: false, error: 'NUTRITION_LESS_THAN' }
-    return { ok: true, mode: 'per100g', carbPer100g: per100.value }
+    const servingExact = serving && !serving.lessThan ? serving.value : null
+    return { ok: true, mode: 'per100g', carbPer100g: per100.value, servingExact }
   }
-  const serving = byColumn.get('perServing')!
+  if (!serving) return { ok: false, error: 'NUTRITION_COLUMN_UNKNOWN' }
   if (serving.lessThan) return { ok: false, error: 'NUTRITION_LESS_THAN' }
   return { ok: true, mode: 'perServing', carbPerServing: serving.value }
 }
@@ -127,9 +141,14 @@ export function parseNutritionText(text: string): NutritionParseResult {
 
   if (r.ok && r.mode === 'per100g') {
     if (!inRange('carb_per_100g', r.carbPer100g)) return { ok: false, error: 'NUTRITION_OUT_OF_RANGE', evidence }
+    const servingG = servingSize(all)
+    const checked =
+      r.servingExact !== null && servingG !== null && !consistent(r.carbPer100g, r.servingExact, servingG)
+        ? [...warnings, NUTRITION_INCONSISTENT]
+        : warnings
     return {
       ok: true,
-      draft: { ...base, mode: 'per100g', carbPer100g: r.carbPer100g, servingWeightG: servingSize(all), carbPerServing: null },
+      draft: { ...base, warnings: checked, mode: 'per100g', carbPer100g: r.carbPer100g, servingWeightG: servingG, carbPerServing: null },
     }
   }
   if (r.ok && r.mode === 'perServing') {

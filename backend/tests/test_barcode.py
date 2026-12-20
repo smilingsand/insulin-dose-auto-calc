@@ -277,8 +277,8 @@ def test_b13_recognize_still_not_implemented(client):
 
 def test_b14_recognition_and_barcode_params():
     assert PARAMS.recognition.food_photo_enabled is False  # T30.4 之前不显示“拍食物”
-    # 文字识别会丢小数点，拍营养表暂缓（2026-12-21）
-    assert PARAMS.recognition.nutrition_photo_enabled is False
+    # 第二版（2026-12-21）：找不到条码时识别营养表，预填后须用户勾选“已核对”
+    assert PARAMS.recognition.nutrition_photo_enabled is True
     assert PARAMS.recognition.image_max_px >= 200
     assert set(PARAMS.recognition.ocr_languages) == {"eng", "chi_sim"}
     assert PARAMS.barcode.lookup_timeout_s > 0
