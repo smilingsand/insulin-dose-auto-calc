@@ -12,7 +12,7 @@ interface Props {
   onRemove: () => void
 }
 
-// 收起的食品行（T20，ARCHITECTURE 5.4）：名称 + "重量 · 碳水"（未填或越界时红字红框）+ 小琥珀标签；点名称展开
+// 收起的食品行（T20，ARCHITECTURE 5.4）：名称 + "重量 · 碳水"（未填或越界时红字红框，并注明"未计入"）+ 小琥珀标签；点名称展开
 export default function MealItemRow({ item, onExpand, onRemove }: Props) {
   const { t, i18n } = useTranslation()
   const name = mealItemName(item, i18n.language as Language, t('food.labelFoodDefault'))
@@ -29,7 +29,7 @@ export default function MealItemRow({ item, onExpand, onRemove }: Props) {
         <span className="block truncate text-base font-medium text-gray-900">{name.primary}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           {problem ? (
-            <span className="text-red-600">{t(problem)}</span>
+            <span className="text-red-600">{t('calc.notCounted', { problem: t(problem) })}</span>
           ) : (
             <span className="text-gray-600">
               {t('calc.itemSummary', { weight: formatNumber(item.weightG ?? 0), carb: carb === null ? '—' : formatNumber(carb, 1) })}

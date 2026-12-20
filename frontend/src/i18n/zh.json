@@ -138,6 +138,8 @@
   "calc.needItemWeights": "有食品还没填写重量（或份数）。",
   "calc.itemMissingWeight": "未填写重量",
   "calc.itemWeightInvalid": "重量超出范围",
+  "calc.notCounted": "{{problem}}，未计入",
+  "calc.someNotCounted": "有 {{count}} 种食品没填好重量，未计入碳水合计，也不参与计算。",
   "calc.itemSummary": "{{weight}} g · 碳水 {{carb}} g",
   "calc.itemRef": "第 {{n}} 项（{{name}}）",
   "food.remove": "删除",

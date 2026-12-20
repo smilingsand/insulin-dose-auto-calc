@@ -138,6 +138,8 @@
   "calc.needItemWeights": "Some foods still need a weight (or number of servings).",
   "calc.itemMissingWeight": "Weight not entered",
   "calc.itemWeightInvalid": "Weight out of range",
+  "calc.notCounted": "{{problem}} · not counted",
+  "calc.someNotCounted": "{{count}} food(s) without a valid weight are not counted in the total carbohydrate or the dose.",
   "calc.itemSummary": "{{weight}} g · carbohydrate {{carb}} g",
   "calc.itemRef": "Food {{n}} ({{name}})",
   "food.remove": "Remove",

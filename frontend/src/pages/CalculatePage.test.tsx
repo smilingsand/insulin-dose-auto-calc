@@ -131,6 +131,10 @@ test('T20: add a second food, switch tabs in the add area without losing foods, 
 
   // 第二种：在添加区切到 Label，切换标签不清空已选食品
   await userEvent.click(screen.getByRole('button', { name: '+ Add food' }))
+  // 添加区（标签页）出现在碳水合计上方，添加按钮收起，没有"取消"
+  expect(screen.getByRole('tablist').compareDocumentPosition(screen.getByTestId('total-carb')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
   expect(screen.getByTestId('selected-food')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('tab', { name: 'Search' }))
@@ -145,10 +149,10 @@ test('T20: add a second food, switch tabs in the add area without losing foods, 
   const row = screen.getByTestId('meal-item-row')
   expect(row).toHaveTextContent('Rice, white, boiled')
   expect(row).toHaveTextContent('150 g · carbohydrate ≈42.2 g')
-  // 第二种还没填重量：合计行和添加按钮都先不出现
-  expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
-  expect(screen.getByText('Some foods still need a weight (or number of servings).')).toBeInTheDocument()
+  // 第二种还没填重量：不计入，合计不变；添加区没有标题和"取消"
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('≈42.2 g')
+  expect(screen.getByText('1 food(s) without a valid weight are not counted in the total carbohydrate or the dose.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
 
   await userEvent.type(weight, '20')
   expect(screen.getByTestId('total-carb')).toHaveTextContent('≈52.2 g') // 42.15 + 10 = 52.15
@@ -196,4 +200,4 @@ test('T20: the add button is disabled once the meal has the maximum number of fo
   }
   expect(screen.getByRole('button', { name: '+ Add food' })).toBeDisabled()
   expect(screen.getByText(`Up to ${MAX_ITEMS} foods per meal.`)).toBeInTheDocument()
-})
+}, 20000) // 要逐个加 10 种食品，全量并行跑时会超过默认 5 秒

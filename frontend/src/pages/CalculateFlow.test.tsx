@@ -251,21 +251,32 @@ test('T20: backend item errors name which food they belong to', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Food 2 (Toast) · Weight: Value out of range.')
 })
 
-test('T20: a collapsed food with no weight is marked and blocks calculation', async () => {
+test('T20: a food without a valid weight is marked "not counted" and left out of the total and the request', async () => {
   saveSettings()
+  const fetchMock = mockCalculate(resp({}))
   render(<App />)
   await fillMeal('100', '60', '8')
   await addLabelFood('50', '20')
-  // 展开第一种、清空它的重量，再展开第二种：第一种收起成一行并标红
+  // 展开第一种、清空它的重量，再展开第二种：第一种收起成一行，标红写"未计入"
   const row = screen.getByTestId('meal-item-row')
   await userEvent.click(within(row).getByRole('button', { name: /Food from package label/, expanded: false }))
   await userEvent.clear(screen.getByLabelText('Weight (edible part only)'))
-  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
   await userEvent.click(
     within(screen.getByTestId('meal-item-row')).getByRole('button', { name: /Food from package label/, expanded: false }),
   )
-  expect(screen.getByTestId('meal-item-row')).toHaveTextContent('Weight not entered')
+  expect(screen.getByTestId('meal-item-row')).toHaveTextContent('Weight not entered · not counted')
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('10 g') // 只算第二种 20 g × 50%
+  expect(screen.getByText(/1 food\(s\) without a valid weight are not counted/)).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).items).toEqual([{ source: 'label', carb_per_100g: 50, weight_g: 20 }])
+  await screen.findByTestId('result')
+
+  // 重量超出范围的同样不计入
+  await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '0000')
+  expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument() // 两种都没填好：没有合计
   expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
+  expect(screen.getByText('Some foods still need a weight (or number of servings).')).toBeInTheDocument()
 })
 
 test('carbohydrate next to the weight is computed exactly from the weight and shown in grams', async () => {

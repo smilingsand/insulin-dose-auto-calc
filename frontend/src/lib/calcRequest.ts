@@ -19,6 +19,11 @@ export function validateWeight(weightG: number | null): WeightError | null {
   return inRange('weight_g', weightG) ? null : 'VALUE_OUT_OF_RANGE'
 }
 
+// 重量已填且在允许范围内的食品才计入碳水合计和计算；没填好的不计入（2026-12-20 用户决定）
+export function isCounted(item: MealItem): boolean {
+  return item.weightG !== null && validateWeight(item.weightG) === null
+}
+
 export function icrFor(settings: Settings, mode: IcrMode): number | null {
   return mode === 'strong' ? settings.icrStrong : settings.icrWeak
 }

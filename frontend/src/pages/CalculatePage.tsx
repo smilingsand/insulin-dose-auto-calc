@@ -11,7 +11,7 @@ import PhotoPlaceholder from '../components/PhotoPlaceholder'
 import ResultCard from '../components/ResultCard'
 import SelectedFoodCard from '../components/SelectedFoodCard'
 import type { Language } from '../i18n'
-import { buildCalculateRequest, validateBg, validateWeight } from '../lib/calcRequest'
+import { buildCalculateRequest, isCounted, validateBg } from '../lib/calcRequest'
 import { mealItemName } from '../lib/foodName'
 import { formatNumber } from '../lib/format'
 import { mealCarbG } from '../lib/mealCarb'
@@ -52,7 +52,7 @@ const FIELD_LABELS: Record<string, string> = {
 }
 
 // 计算页（PRD 3.1；Phase 2 多食品见 ARCHITECTURE 5.4）：设置引导 → 本餐食品列表（一张展开，其余收起）→
-// 碳水合计 | ＋ 添加食品（所有重量填好后才出现）→ 添加区（标签页）→ 血糖 | 强/弱 → 计算 → 结果卡片。
+// 添加区（标签页，点"＋ 添加食品"后出现）→ 碳水合计 | ＋ 添加食品（至少一种填好重量后出现）→ 血糖 | 强/弱 → 计算 → 结果卡片。
 // 参数未完整设置时计算按钮不可用；血糖 < 4.0 只显示低血糖提示，不计算（PRD 2.5）。
 export default function CalculatePage({ meal, onGoSettings }: Props) {
   const { t, i18n } = useTranslation()
@@ -74,22 +74,23 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   ]
 
   const bgError = validateBg(meal.bg)
-  const request = buildCalculateRequest(items, meal.bg, meal.icrMode, settings, isComplete)
+  // 没填好重量的食品不计入碳水合计，也不发给后端（2026-12-20 用户决定）
+  const counted = items.filter(isCounted)
+  const notCountedCount = items.length - counted.length
+  const request = buildCalculateRequest(counted, meal.bg, meal.icrMode, settings, isComplete)
   const requestKey = request ? JSON.stringify({ request, icrMode: meal.icrMode }) : null
   const shown = outcome && outcome.key === requestKey ? outcome : null
   const loading = pendingKey !== null && pendingKey === requestKey
-  const totalCarb = mealCarbG(items)
-  // 所有食品的重量都填好（且在允许范围内）后，才显示"碳水合计 | ＋ 添加食品"这一行（2026-12-20 用户决定）
-  const allWeighed = totalCarb !== null && items.every((it) => validateWeight(it.weightG) === null)
+  // 至少有一种食品填好重量后，食品列表（和添加区）下方才显示"碳水合计 | ＋ 添加食品"这一行
+  const totalCarb = counted.length > 0 ? mealCarbG(counted) : null
   const showAddArea = items.length === 0 || adding
 
-  const incomplete = items.filter((it) => it.weightG === null)
   const only = items.length === 1 ? items[0] : null
   const missingHint = !isComplete
     ? null
     : items.length === 0
       ? 'calc.needFood'
-      : incomplete.length > 0
+      : counted.length === 0
         ? only
           ? only.source === 'label' && only.perServing
             ? 'calc.needServings'
@@ -114,7 +115,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const onCalculate = () => {
     if (!request || !requestKey) return
     const key = requestKey
-    const snapshot = { key, request, icrMode: meal.icrMode, items: [...items] } // MealEntry 多出的 uid 不影响显示
+    const snapshot = { key, request, icrMode: meal.icrMode, items: [...counted] } // 只含计入的食品，与请求的 items 一一对应；MealEntry 多出的 uid 不影响显示
     setPendingKey(key)
     calculateDose(request)
       .then((response) => setOutcome({ ...snapshot, response }))
@@ -218,7 +219,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
                 item={item}
                 onRemove={() => meal.removeItem(item.uid)}
                 visibleNutrients={settings.visibleNutrients}
-                invalid={items.length > 1 && (item.weightG === null || validateWeight(item.weightG) !== null)}
+                invalid={items.length > 1 && !isCounted(item)}
               >
                 <ItemWeightFields
                   item={item}
@@ -233,6 +234,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
                 item={item}
                 onExpand={() => {
                   meal.expandItem(item.uid)
+                  setAdding(false)
                   setFocusOnExpand(true)
                 }}
                 onRemove={() => meal.removeItem(item.uid)}
@@ -242,43 +244,8 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         </section>
       )}
 
-      {allWeighed && totalCarb !== null && (
-        <div className="border-t border-gray-200 pt-3">
-          <div className="flex min-h-11 items-center gap-3">
-            <div className="flex flex-1 items-center justify-between gap-2 text-base font-semibold text-gray-900">
-              <span>{t('calc.totalCarb')}</span>
-              <output data-testid="total-carb">{`${formatNumber(totalCarb, 1)} ${t('unit.g')}`}</output>
-            </div>
-            {!adding && (
-              <button
-                type="button"
-                disabled={meal.isFull}
-                onClick={() => {
-                  setAdding(true)
-                  setConfirmClear(false)
-                }}
-                className="min-h-11 w-[30%] shrink-0 rounded-lg border border-dashed border-blue-400 bg-white px-2 text-base font-medium whitespace-nowrap text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
-              >
-                {t('calc.addFood')}
-              </button>
-            )}
-          </div>
-          {meal.isFull && !adding && (
-            <p className="mt-1 text-right text-sm text-gray-600">{t('calc.maxItems', { max: MAX_ITEMS })}</p>
-          )}
-        </div>
-      )}
-
       {showAddArea && (
         <section aria-label={t('calc.addFood')} className="space-y-3">
-          {items.length > 0 && (
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-medium text-gray-700">{t('calc.addFood')}</h2>
-              <button type="button" onClick={() => setAdding(false)} className="min-h-11 rounded-lg px-2 text-base text-blue-700">
-                {t('common.cancel')}
-              </button>
-            </div>
-          )}
           <div role="tablist" className="flex gap-1 rounded-lg bg-gray-100 p-1">
             {tabs.map(({ id, enabled }) => (
               <button
@@ -305,6 +272,36 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
             tab === 'label' && <LabelInput onSubmit={addItem} />
           )}
         </section>
+      )}
+
+      {totalCarb !== null && (
+        <div className="border-t border-gray-200 pt-3">
+          <div className="flex min-h-11 items-center gap-3">
+            <div className="flex flex-1 items-center justify-between gap-2 text-base font-semibold text-gray-900">
+              <span>{t('calc.totalCarb')}</span>
+              <output data-testid="total-carb">{`${formatNumber(totalCarb, 1)} ${t('unit.g')}`}</output>
+            </div>
+            {!adding && (
+              <button
+                type="button"
+                disabled={meal.isFull}
+                onClick={() => {
+                  setAdding(true)
+                  setConfirmClear(false)
+                }}
+                className="min-h-11 w-[30%] shrink-0 rounded-lg border border-dashed border-blue-400 bg-white px-2 text-base font-medium whitespace-nowrap text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
+              >
+                {t('calc.addFood')}
+              </button>
+            )}
+          </div>
+          {meal.isFull && !adding && (
+            <p className="mt-1 text-right text-sm text-gray-600">{t('calc.maxItems', { max: MAX_ITEMS })}</p>
+          )}
+          {notCountedCount > 0 && (
+            <p className="mt-1 text-sm text-red-700">{t('calc.someNotCounted', { count: notCountedCount })}</p>
+          )}
+        </div>
       )}
 
       <div className="grid grid-cols-2 items-start gap-3">
