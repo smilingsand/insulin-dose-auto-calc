@@ -254,11 +254,16 @@ test('T20: backend item errors name which food they belong to', async () => {
 test('T20: a collapsed food with no weight is marked and blocks calculation', async () => {
   saveSettings()
   render(<App />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
-  await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '100')
-  await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
-  await userEvent.type(screen.getByLabelText('Current blood glucose'), '8')
+  await fillMeal('100', '60', '8')
   await addLabelFood('50', '20')
+  // 展开第一种、清空它的重量，再展开第二种：第一种收起成一行并标红
+  const row = screen.getByTestId('meal-item-row')
+  await userEvent.click(within(row).getByRole('button', { name: /Food from package label/, expanded: false }))
+  await userEvent.clear(screen.getByLabelText('Weight (edible part only)'))
+  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
+  await userEvent.click(
+    within(screen.getByTestId('meal-item-row')).getByRole('button', { name: /Food from package label/, expanded: false }),
+  )
   expect(screen.getByTestId('meal-item-row')).toHaveTextContent('Weight not entered')
   expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
 })

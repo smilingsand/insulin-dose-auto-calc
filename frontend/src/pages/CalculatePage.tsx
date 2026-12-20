@@ -51,8 +51,8 @@ const FIELD_LABELS: Record<string, string> = {
   dose_max: 'settings.doseMax',
 }
 
-// 计算页（PRD 3.1；Phase 2 多食品见 ARCHITECTURE 5.4）：设置引导 → 本餐食品列表（一张展开，其余收起）→ 添加食品
-// （标签页）→ 碳水合计 → 血糖 | 强/弱 → 计算 → 结果卡片。
+// 计算页（PRD 3.1；Phase 2 多食品见 ARCHITECTURE 5.4）：设置引导 → 本餐食品列表（一张展开，其余收起）→
+// 碳水合计 | ＋ 添加食品（所有重量填好后才出现）→ 添加区（标签页）→ 血糖 | 强/弱 → 计算 → 结果卡片。
 // 参数未完整设置时计算按钮不可用；血糖 < 4.0 只显示低血糖提示，不计算（PRD 2.5）。
 export default function CalculatePage({ meal, onGoSettings }: Props) {
   const { t, i18n } = useTranslation()
@@ -79,6 +79,8 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const shown = outcome && outcome.key === requestKey ? outcome : null
   const loading = pendingKey !== null && pendingKey === requestKey
   const totalCarb = mealCarbG(items)
+  // 所有食品的重量都填好（且在允许范围内）后，才显示"碳水合计 | ＋ 添加食品"这一行（2026-12-20 用户决定）
+  const allWeighed = totalCarb !== null && items.every((it) => validateWeight(it.weightG) === null)
   const showAddArea = items.length === 0 || adding
 
   const incomplete = items.filter((it) => it.weightG === null)
@@ -240,7 +242,34 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         </section>
       )}
 
-      {showAddArea ? (
+      {allWeighed && totalCarb !== null && (
+        <div className="border-t border-gray-200 pt-3">
+          <div className="flex min-h-11 items-center gap-3">
+            <div className="flex flex-1 items-center justify-between gap-2 text-base font-semibold text-gray-900">
+              <span>{t('calc.totalCarb')}</span>
+              <output data-testid="total-carb">{`${formatNumber(totalCarb, 1)} ${t('unit.g')}`}</output>
+            </div>
+            {!adding && (
+              <button
+                type="button"
+                disabled={meal.isFull}
+                onClick={() => {
+                  setAdding(true)
+                  setConfirmClear(false)
+                }}
+                className="min-h-11 w-[30%] shrink-0 rounded-lg border border-dashed border-blue-400 bg-white px-2 text-base font-medium whitespace-nowrap text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
+              >
+                {t('calc.addFood')}
+              </button>
+            )}
+          </div>
+          {meal.isFull && !adding && (
+            <p className="mt-1 text-right text-sm text-gray-600">{t('calc.maxItems', { max: MAX_ITEMS })}</p>
+          )}
+        </div>
+      )}
+
+      {showAddArea && (
         <section aria-label={t('calc.addFood')} className="space-y-3">
           {items.length > 0 && (
             <div className="flex items-center justify-between gap-2">
@@ -276,30 +305,6 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
             tab === 'label' && <LabelInput onSubmit={addItem} />
           )}
         </section>
-      ) : (
-        <div>
-          <button
-            type="button"
-            disabled={meal.isFull}
-            onClick={() => {
-              setAdding(true)
-              setConfirmClear(false)
-            }}
-            className="min-h-11 w-full rounded-lg border border-dashed border-blue-400 bg-white px-4 text-base font-medium text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
-          >
-            {t('calc.addFood')}
-          </button>
-          {meal.isFull && <p className="mt-1 text-sm text-gray-600">{t('calc.maxItems', { max: MAX_ITEMS })}</p>}
-        </div>
-      )}
-
-      {items.length >= 2 && (
-        <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-base font-semibold text-gray-900">
-          <span>{t('calc.totalCarb')}</span>
-          <output data-testid="total-carb">
-            {totalCarb === null ? '—' : `${formatNumber(totalCarb, 1)} ${t('unit.g')}`}
-          </output>
-        </div>
       )}
 
       <div className="grid grid-cols-2 items-start gap-3">

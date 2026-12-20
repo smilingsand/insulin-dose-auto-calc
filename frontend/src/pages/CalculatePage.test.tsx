@@ -47,8 +47,15 @@ test('search → pick → selected food card → clear', async () => {
   expect(card).toHaveTextContent('28.1')
   expect(screen.queryByLabelText('Food name')).not.toBeInTheDocument()
 
-  // 已有食品后，添加区收成一个按钮
+  // 重量没填之前，不出现碳水合计和"添加食品"；填好后出现（2026-12-20 用户决定）
+  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
+  expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument()
+  const weight = screen.getByLabelText('Weight (edible part only)')
+  await userEvent.type(weight, '100')
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('28.1 g')
   expect(screen.getByRole('button', { name: '+ Add food' })).toBeInTheDocument()
+  await userEvent.type(weight, '00000') // 超出允许范围也不出现
+  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
   await userEvent.click(within(card).getByRole('button', { name: 'Remove Rice, white, boiled' }))
   expect(screen.queryByTestId('selected-food')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Food name')).toBeInTheDocument()
@@ -138,11 +145,14 @@ test('T20: add a second food, switch tabs in the add area without losing foods, 
   const row = screen.getByTestId('meal-item-row')
   expect(row).toHaveTextContent('Rice, white, boiled')
   expect(row).toHaveTextContent('150 g · carbohydrate ≈42.2 g')
-  expect(screen.getByTestId('total-carb')).toHaveTextContent('—') // 第二种还没填重量
+  // 第二种还没填重量：合计行和添加按钮都先不出现
+  expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '+ Add food' })).not.toBeInTheDocument()
   expect(screen.getByText('Some foods still need a weight (or number of servings).')).toBeInTheDocument()
 
   await userEvent.type(weight, '20')
   expect(screen.getByTestId('total-carb')).toHaveTextContent('≈52.2 g') // 42.15 + 10 = 52.15
+  expect(screen.getByRole('button', { name: '+ Add food' })).toBeInTheDocument()
   // 点收起的那行：它展开，标签食品收起
   await userEvent.click(within(row).getByRole('button', { name: /Rice, white, boiled/, expanded: false }))
   expect(within(screen.getByTestId('selected-food')).getByText('Rice, white, boiled')).toBeInTheDocument()
@@ -151,7 +161,7 @@ test('T20: add a second food, switch tabs in the add area without losing foods, 
 
   await userEvent.click(screen.getByRole('button', { name: 'Remove Food from package label' }))
   expect(screen.queryByTestId('meal-item-row')).not.toBeInTheDocument()
-  expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument() // 只剩一种时不显示合计
+  expect(screen.getByTestId('total-carb')).toHaveTextContent('≈42.2 g') // 只剩一种时合计就是它自己
 })
 
 test('T20: clear meal asks for confirmation', async () => {
@@ -162,6 +172,7 @@ test('T20: clear meal asks for confirmation', async () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
     await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), v)
     await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+    await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '10')
   }
   await userEvent.click(screen.getByRole('button', { name: 'Clear meal' }))
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -181,6 +192,7 @@ test('T20: the add button is disabled once the meal has the maximum number of fo
     await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
     await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '10')
     await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
+    await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '10')
   }
   expect(screen.getByRole('button', { name: '+ Add food' })).toBeDisabled()
   expect(screen.getByText(`Up to ${MAX_ITEMS} foods per meal.`)).toBeInTheDocument()
