@@ -59,6 +59,8 @@ npm --prefix frontend run test       # 前端自动测试
 `npm run build` 会把前端打包成可以放到网上的文件（放在 `frontend/dist/`）。
 网站发布到互联网由项目的维护者自己负责，这里不展开。
 
+`npm run dev` 和 `npm run build` 会先自动运行 `frontend/scripts/copy-recognition-assets.mjs`，把拍照识别要用的文件（读条码约 1 MB、文字识别约 30 MB）从已安装的组件复制到 `frontend/public/barcode/` 和 `frontend/public/ocr/`。这些文件不放进代码仓库；`params.json` 里关掉营养表识别时，不复制文字识别文件。
+
 ## 5. 常见问题
 
 | 现象 | 处理 |
@@ -66,6 +68,7 @@ npm --prefix frontend run test       # 前端自动测试
 | 网页提示无法连接服务器 | 后端没启动，或者不在 8000 端口。先启动 `npm run dev:api` |
 | 5173 或 8000 端口被占用 | 上一次没关干净的程序还在运行。在任务管理器里结束对应的 node 或 python 进程后再试 |
 | 改了 `params.json` 没生效 | 后端要重启，前端要重新启动（或重新构建） |
+| 拍照后提示“文字识别失败”或读不了条码 | 识别文件没复制好。先运行 `npm --prefix frontend install`，再重新启动前端 |
 | 手机访问不了电脑上的页面 | 确认在同一个 Wi-Fi，前端用了 `--host` 启动，并放行了防火墙 |
 
 ## 6. 提交代码的约定
