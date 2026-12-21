@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-// 极简路由（只有 / 和 /settings 两个页面，不引入路由库）
+// 极简路由（只有 /、/settings、/help 三个页面，不引入路由库）
 export function usePath(): [string, (to: string) => void] {
   const [path, setPath] = useState(() => window.location.pathname)
 

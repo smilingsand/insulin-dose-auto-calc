@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import Layout from './components/Layout'
 import { usePath } from './hooks/usePath'
 import CalculatePage from './pages/CalculatePage'
+import HelpPage from './pages/HelpPage'
 import SettingsPage from './pages/SettingsPage'
 import { SettingsProvider, useSettings } from './state/SettingsContext'
 import { useMeal } from './state/useMeal'
@@ -19,8 +20,15 @@ function Routes() {
       </Layout>
     )
   }
+  if (path === '/help') {
+    return (
+      <Layout title={t('help.title')} onBack={() => navigate('/')}>
+        <HelpPage />
+      </Layout>
+    )
+  }
   return (
-    <Layout title={t('common.appTitle')} onSettings={() => navigate('/settings')}>
+    <Layout title={t('common.appTitle')} onSettings={() => navigate('/settings')} onHelp={() => navigate('/help')}>
       <CalculatePage meal={meal} onGoSettings={() => navigate('/settings')} />
     </Layout>
   )
