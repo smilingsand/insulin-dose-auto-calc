@@ -20,6 +20,8 @@ For the formula and the safety rules, see [How It Works](how-it-works.md).
 
 Tap the gear icon at the top right (**Settings**) to open the settings page; the back arrow at the top left returns to the calculation page. Settings are **saved automatically**; there is no Save button.
 
+The question-mark icon to the right of the gear (**Help**) opens the help page: who the tool is for, the disclaimer, the formula and where it comes from, and the food data sources.
+
 | Setting | What to enter |
 |---|---|
 | Language | English or 中文. It switches immediately. The first time, it follows your browser's language. |

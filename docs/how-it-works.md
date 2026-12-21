@@ -44,6 +44,8 @@ In other words:
 
 The formula and rounding are fixed. The tool never "improves" them, adds factors, or changes the rounding.
 
+This "meal part + correction part" method is a standard one, described in public education material such as The Royal Children's Hospital Melbourne clinical guideline *Diabetes Mellitus: new presentation* and the UCSF Diabetes Teaching Center page *Calculating Insulin Dose*. The tool is not affiliated with these organisations. Unlike the RCH guideline, it rounds down to a whole unit, following the doctor's chart (the RCH guideline rounds to 0.5 unit), and its settings come from the doctor rather than rules of thumb. The **Help** page in the app has the same explanation and links.
+
 ### Why round down
 
 Rounding down means dropping the fractional part: 9.95 becomes 9, not 10. This matches the doctor's conversion tables exactly.

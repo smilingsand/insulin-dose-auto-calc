@@ -61,7 +61,7 @@ project root
 
 | Location | Purpose |
 |---|---|
-| `src/pages/` | The two pages: Calculate and Settings |
+| `src/pages/` | The three pages: Calculate, Settings and Help |
 | `src/components/` | The parts of the pages: food search, label input, result card, number fields, etc.; `photo/` is the Photo tab |
 | `src/state/` | What is currently entered: settings (stored in the browser), the foods in this meal, blood glucose and strong/weak (only in the page, not stored) |
 | `src/i18n/` | English and Chinese screen text (`en.json`, `zh.json`); every word on screen is here |

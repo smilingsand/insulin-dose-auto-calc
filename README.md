@@ -29,6 +29,7 @@ Before using it for the first time, read the [User Guide](docs/user-guide.md) an
 | Several foods per meal | Up to 10 foods per meal, added or removed at any time; their carbohydrate is added up into "Total carbohydrate", which is used for the dose. Foods without a valid weight are not counted and are flagged in red. |
 | Safety | No dose when blood glucose is below 4.0 mmol/L; a result outside your own limits is flagged, never changed; a note when rounding drops a fair amount; warnings for foods with sugar alcohols or without fibre data. |
 | Nutrition information | Optionally show energy, protein, fat, carbohydrate, dietary fibre and sodium, for reference only. |
+| Help | The "?" at the top right opens the help page: who the tool is for, the disclaimer, the formula and its sources (public education material from The Royal Children's Hospital Melbourne and the UCSF Diabetes Teaching Center), and the food data sources. |
 
 ## Not yet available
 
