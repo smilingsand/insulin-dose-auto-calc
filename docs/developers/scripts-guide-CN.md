@@ -104,7 +104,7 @@ uv run python scripts/build_food_data.py
 uv run python scripts/export_doctor_tables.py [xlsx 路径]
 ```
 
-医生的剂量表 Excel 不在 GitHub 上（项目内部资料），运行时要给出它的路径；不带路径时脚本默认读 `proj-info/docs/Mealtime_Insulin_Dose_Tables_Claude.xlsx`。表格格式：sheet `表1-Strong`、`表2-Weak`，第 3 行是碳水列，A 列是血糖行，格子里是剂量，必须是整数。
+医生的剂量表 Excel 是项目内部资料，不在 GitHub 上；不带路径时脚本默认读 `proj-info/source/Mealtime_Insulin_Dose_Tables_Claude.xlsx`。表格格式：sheet `表1-Strong`、`表2-Weak`，第 3 行是碳水列，A 列是血糖行，格子里是剂量，必须是整数。
 
 ### 注意
 
