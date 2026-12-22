@@ -38,12 +38,11 @@
   },
 
   "recognition": {
-    "_comment": "拍照识别（PRD 3.4，T30）。nutrition_photo_enabled：拍照找不到条码或查不到碳水时，是否再识别营养表（T30.3；2026-12-21 第二版打开：免费文字识别会丢小数点，所以营养表来源必须由用户勾选“已核对”；为 false 时构建也不复制文字识别文件）；food_photo_enabled：营养表也读不出时，是否再做拍食物识别（T30.4 大模型识别，未实现前保持 false）；image_max_px：照片在浏览器里先缩到长边不超过这么多像素再识别；ocr_languages：营养表文字识别使用的语言数据（tesseract 语言代码，文件放在本站 frontend/public/ocr/）；ocr_page_seg_mode：文字识别的版面模式（tesseract PSM：3 自动分析版面、4 整张图当一栏逐行读、6 当一整块读；2026-12-22 实测营养表用 4 比默认 3 好）。",
+    "_comment": "拍照识别（PRD 3.4，T30）。nutrition_photo_enabled：拍照找不到条码或查不到碳水时，是否再识别营养表（T30.3；2026-12-21 第二版打开：营养表来源必须由用户勾选“已核对”；为 false 时构建也不复制文字识别文件）；food_photo_enabled：营养表也读不出时，是否再做拍食物识别（T30.4 大模型识别，未实现前保持 false）；image_max_px：照片在浏览器里先缩到长边不超过这么多像素再识别。营养表文字识别 2026-12-22 由 tesseract 换成 PaddleOCR（PP-OCRv4 手机版，同时认中英文），不再有语言和版面模式参数；ocr_timeout_s：识别一张照片（不含第一次下载）最多等多少秒，超时按识别失败处理。",
     "nutrition_photo_enabled": true,
     "food_photo_enabled": false,
     "image_max_px": 1600,
-    "ocr_languages": ["eng", "chi_sim"],
-    "ocr_page_seg_mode": 4
+    "ocr_timeout_s": 90
   },
 
   "barcode": {

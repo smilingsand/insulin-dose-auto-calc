@@ -3,7 +3,8 @@
 //   - 只认“碳水化合物 / carbohydrate”行，排除糖、纤维、of which 行；
 //   - 只认带 g / 克 单位的数（%、kJ、kcal、mg 一律不用；没有单位的数字不用，防止 2.5g 被识别成 2.59）；
 //   - 带“<”的数不是精确值；超出 carb_per_100g 范围不预填；几行碳水互相矛盾不预填；
-//   - 列：每 100 g（不含每 100 mL）/ 每份，按表头出现顺序对应；判断不了就不预填；
+//   - 列：每 100 g / 每份，按表头出现顺序对应；判断不了就不预填；
+//   - 液体标签的 mL 按 g 用（每 100 mL 当每 100 g，每份 250 mL 当 250 g），加提示（2026-12-22 用户决定）；
 //   - 每 100 g 那个数没读出单位、每份那个数有单位时，退一步按“每份”预填（2026-12-22 用户确认）；
 //   - 美式标签（Total Carbohydrate + Dietary Fiber）加“可能含纤维”提示，数值不改（T30 D4）；
 //   - 交叉校验（T30 E5，2026-12-22 加严）：知道每份重量时，每 100 g 必须和每份数值对得上；每份是“< x g”时，
@@ -29,6 +30,8 @@ export type NutritionParseResult =
 export const NUTRITION_MAY_INCLUDE_FIBER = 'NUTRITION_MAY_INCLUDE_FIBER'
 // 每 100 g 那一栏没读出单位，改按“每份”那一栏预填
 export const NUTRITION_PER100G_UNREADABLE = 'NUTRITION_PER100G_UNREADABLE'
+// 标签用的是 mL（液体），已按 1 mL ≈ 1 g 换算
+export const NUTRITION_ML_AS_G = 'NUTRITION_ML_AS_G'
 
 // 标签上每份碳水通常取整到 1 g 以内：按 ±0.5 g 推算每 100 g 的合理区间，再各放宽 10%
 const SERVING_ROUNDING_G = 0.5
@@ -47,11 +50,12 @@ function belowServingLimit(per100: number, servingBelow: number, servingG: numbe
 
 const CARB_LINE = /carbohydrate|碳水化合物/i
 const NOT_CARB_LINE = /sugar|糖|of which|其中|fib(?:re|er)|纤维/i
-const PER_100G = /(?:per|每|\/)\s*100\s*(?:g(?:rams?)?|克|公克)(?![a-z])/i // 不含每 100 mL
+const PER_100G = /(?:per|每|\/)\s*100\s*(?:g(?:rams?)?|克|公克|ml|毫升)(?![a-z])/i // 每 100 mL 按每 100 g 用
+const MILLILITRE = /ml|毫升/i
 const PER_SERVING = /per\s*serv(?:ing|e)|per\s*portion|每\s*份/i
 const SERVING_SIZE = [
-  /serving\s*size.*?(\d+(?:\.\d+)?)\s*(?:g|克)(?![a-z])/i,
-  /(?:per\s*serv(?:ing|e)|per\s*portion|每\s*份|份量)\s*[:：]?\s*[(（]?\s*(\d+(?:\.\d+)?)\s*(?:g|克)(?![a-z])/i,
+  /serving\s*size.*?(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)(?![a-z])/i,
+  /(?:per\s*serv(?:ing|e)|per\s*portion|每\s*份|份量)\s*[:：]?\s*[(（]?\s*(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)(?![a-z])/i,
 ]
 // 一个数值：可选的“小于”前缀 + 数字 + 可选单位。单位顺序：先长后短（mg 在 g 前）
 const TOKEN = /(<|less\s*than|小于)?\s*(\d+(?:\.\d+)?)\s*(mg|毫克|kj|千焦|kcal|千卡|g|克|%)?/gi
@@ -87,21 +91,23 @@ function cellsOf(afterLabel: string): Cell[] {
 }
 
 // 表头里“每 100 g”“每份”出现的先后顺序（只看碳水行之前的文字）
-function columnOrder(header: string): Column[] {
+// 另返回“每 100”那一栏是不是 mL
+function columnOrder(header: string): { columns: Column[]; per100Ml: boolean } {
   const cols: { col: Column; at: number }[] = []
-  const p100 = header.search(PER_100G)
+  const p100 = PER_100G.exec(header)
   const pServ = header.search(PER_SERVING)
-  if (p100 >= 0) cols.push({ col: 'per100g', at: p100 })
+  if (p100) cols.push({ col: 'per100g', at: p100.index })
   if (pServ >= 0) cols.push({ col: 'perServing', at: pServ })
-  return cols.sort((a, b) => a.at - b.at).map((c) => c.col)
+  return { columns: cols.sort((a, b) => a.at - b.at).map((c) => c.col), per100Ml: p100 !== null && MILLILITRE.test(p100[0]) }
 }
 
-function servingSize(text: string): number | null {
+// 每份重量（g）；标签写的是 mL 时按 1 mL ≈ 1 g，ml 为 true
+function servingSize(text: string): { grams: number; ml: boolean } | null {
   for (const re of SERVING_SIZE) {
     const m = re.exec(text)
     if (m) {
       const v = Number(m[1])
-      if (v > 0) return v
+      if (v > 0) return { grams: v, ml: MILLILITRE.test(m[2]) }
     }
   }
   return null
@@ -147,7 +153,9 @@ export function parseNutritionText(text: string): NutritionParseResult {
   if (carbIdx.length === 0) return { ok: false, error: 'NUTRITION_NOT_FOUND', evidence: null }
 
   const all = lines.join('\n')
-  const columns = columnOrder(lines.slice(0, carbIdx[0]).join('\n'))
+  const { columns, per100Ml } = columnOrder(lines.slice(0, carbIdx[0]).join('\n'))
+  const serving = servingSize(all)
+  const servingG = serving?.grams ?? null
   const results = carbIdx.map((i) => ({ i, r: parseCarbLine(lines[i], columns) }))
   const good = results.filter((x) => x.r.ok)
   const evidenceOf = (i: number) => rawLines[i]
@@ -166,9 +174,10 @@ export function parseNutritionText(text: string): NutritionParseResult {
     /total\s*carbohydrate/i.test(all) && /dietary\s*fib(?:re|er)/i.test(all) ? [NUTRITION_MAY_INCLUDE_FIBER] : []
   const base = { origin: 'nutritionScan' as const, name: null, barcode: null, evidence, warnings }
 
+  const mlWarning = (usesServing: boolean) => (per100Ml || (usesServing && serving?.ml) ? [NUTRITION_ML_AS_G] : [])
+
   if (r.ok && r.mode === 'per100g') {
     if (!inRange('carb_per_100g', r.carbPer100g)) return { ok: false, error: 'NUTRITION_OUT_OF_RANGE', evidence }
-    const servingG = servingSize(all)
     const s = r.serving
     if (s && servingG !== null) {
       const ok = s.lessThan ? belowServingLimit(r.carbPer100g, s.value, servingG) : consistent(r.carbPer100g, s.value, servingG)
@@ -178,6 +187,7 @@ export function parseNutritionText(text: string): NutritionParseResult {
       ok: true,
       draft: {
         ...base,
+        warnings: [...warnings, ...mlWarning(servingG !== null)],
         mode: 'per100g',
         carbPer100g: r.carbPer100g,
         servingWeightG: servingG,
@@ -187,7 +197,7 @@ export function parseNutritionText(text: string): NutritionParseResult {
     }
   }
   if (r.ok && r.mode === 'perServing') {
-    const weight = servingSize(all)
+    const weight = servingG
     if (weight === null) return { ok: false, error: 'NUTRITION_NO_SERVING_SIZE', evidence }
     const per100 = carbPer100gFromServing(r.carbPerServing, weight)
     if (per100 === null || !inRange('carb_per_100g', per100)) return { ok: false, error: 'NUTRITION_OUT_OF_RANGE', evidence }
@@ -195,7 +205,7 @@ export function parseNutritionText(text: string): NutritionParseResult {
       ok: true,
       draft: {
         ...base,
-        warnings: r.per100Unreadable ? [...warnings, NUTRITION_PER100G_UNREADABLE] : warnings,
+        warnings: [...warnings, ...(r.per100Unreadable ? [NUTRITION_PER100G_UNREADABLE] : []), ...mlWarning(true)],
         mode: 'perServing',
         carbPer100g: null,
         servingWeightG: weight,

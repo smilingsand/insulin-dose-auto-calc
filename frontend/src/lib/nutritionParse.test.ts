@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { draftFromBarcode } from './barcodeDraft'
 import { isGtinFormat } from './gtin'
-import { NUTRITION_MAY_INCLUDE_FIBER, NUTRITION_PER100G_UNREADABLE, parseNutritionText } from './nutritionParse'
+import { NUTRITION_MAY_INCLUDE_FIBER, NUTRITION_ML_AS_G, NUTRITION_PER100G_UNREADABLE, parseNutritionText } from './nutritionParse'
 
 // 样本 1：澳洲奶酪（proj-info/source/t30-samples/au-philly-cream-cheese.jpg）
 const AU_CHEESE = `NUTRITION INFORMATION
@@ -146,10 +146,33 @@ describe('parseNutritionText', () => {
     expect(errorOf('Carbohydrate 12.5 g')).toBe('NUTRITION_COLUMN_UNKNOWN')
     // 两列表头但只识别出一个数
     expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 2.5 g'))).toBe('NUTRITION_COLUMN_UNKNOWN')
-    // 每 100 mL（饮料）不当作每 100 g
-    expect(errorOf('Average quantity per 100 mL\nCarbohydrate 10.6 g')).toBe('NUTRITION_COLUMN_UNKNOWN')
     // 只有每份、找不到每份重量
     expect(errorOf('Amount per serving\nTotal Carbohydrate 37g 13%')).toBe('NUTRITION_NO_SERVING_SIZE')
+  })
+
+  test('P18 liquid labels: mL is used as g (1 mL ≈ 1 g), with a note', () => {
+    const milk = [
+      'SERVINGS PER PACKAGE: 12 SERVING SIZE: 250 mL',
+      'Ave.Qty. %DI Per Ave.Qty.',
+      'Per Serving Serving Per 100 mL',
+      'Carbohydrate 11.0 g 4% 4.4 g',
+      '- Sugars 11.0 g 12% 4.4 g',
+    ].join('\n')
+    const d = draftOf(milk)
+    expect(d).toMatchObject({ mode: 'per100g', carbPer100g: 4.4, servingWeightG: 250, carbPerServing: 11 })
+    expect(d.warnings).toContain(NUTRITION_ML_AS_G)
+    // 只有每 100 mL 一列
+    const only = draftOf('Average quantity per 100 mL\nCarbohydrate 10.6 g')
+    expect(only).toMatchObject({ mode: 'per100g', carbPer100g: 10.6, servingWeightG: null })
+    expect(only.warnings).toContain(NUTRITION_ML_AS_G)
+    // 每份按 mL：交叉校验照样做（250 mL 含 11.0 g → 每 100 约 4.4 g；读成 44 g 就对不上）
+    expect(errorOf(milk.replace('4% 4.4 g', '4% 44 g'))).toBe('NUTRITION_INCONSISTENT')
+    // 只按每份预填、每份重量是 mL
+    const perServing = draftOf('SERVING SIZE: 250 mL\nPer Serving\nCarbohydrate 11.0 g')
+    expect(perServing).toMatchObject({ mode: 'perServing', carbPerServing: 11, servingWeightG: 250 })
+    expect(perServing.warnings).toContain(NUTRITION_ML_AS_G)
+    // g 标签不加这条提示
+    expect(draftOf(AU_CHEESE).warnings).not.toContain(NUTRITION_ML_AS_G)
   })
 
   test('P13 cross-check: per serving and per 100 g disagree (decimal point lost) → not filled in', () => {

@@ -155,7 +155,7 @@
   "recognition.photo.take": "拍照（或从相册选）",
   "recognition.photo.stage.barcode": "正在找条码…",
   "recognition.photo.stage.lookup": "正在查询 Open Food Facts…",
-  "recognition.photo.stage.ocrLoading": "正在加载文字识别（第一次约 8 MB）…",
+  "recognition.photo.stage.ocrLoading": "正在加载文字识别（第一次约 20 MB，之后不用再下载）…",
   "recognition.photo.stage.ocrReading": "正在识别营养表…",
   "recognition.photo.stage.food": "正在识别食物…",
   "recognition.photo.failed": "没能从这张照片读出碳水数值。",
@@ -184,7 +184,7 @@
   "error.NUTRITION_LESS_THAN": "标签上的碳水是“小于”某个数，不是精确值，请手工填写。",
   "error.NUTRITION_OUT_OF_RANGE": "识别出的碳水超出允许范围，没有采用。请对照包装手工填写。",
   "error.NUTRITION_AMBIGUOUS": "识别出几个不同的碳水数值，请手工填写。",
-  "error.NUTRITION_COLUMN_UNKNOWN": "分不清哪一列是每 100 g、哪一列是每份（每 100 mL 不采用），请手工填写。",
+  "error.NUTRITION_COLUMN_UNKNOWN": "分不清哪一列是每 100 g、哪一列是每份，请手工填写。",
   "error.NUTRITION_NO_SERVING_SIZE": "找到了每份碳水，但没找到每份重量，请手工填写。",
   "error.NUTRITION_INCONSISTENT": "每份和每 100 g 的碳水数值对不上，可能识别错了（例如丢了小数点），没有采用。请重拍，或者手工填写。",
   "error.NUTRITION_UNIT_UNREADABLE": "碳水那一行有数值没读出单位（例如把 g 读成了 9），没有采用。请重拍，或者手工填写。",
@@ -248,5 +248,6 @@
   "help.data.off.lead": "Open Food Facts：",
   "help.data.off.text": "拍照扫条码时查询的开放食品数据库，由志愿者录入，按 ODbL 许可使用。",
   "help.data.translation": "食品名称的另一种语言由 AI 翻译，可能个别不准确，不影响碳水数值。食品数据的权利属于各自的来源方。",
-  "warning.NUTRITION_PER100G_UNREADABLE": "“每 100 g”那一栏没读清楚，已按“每份”那一栏填写，请对照包装核对。"
+  "warning.NUTRITION_PER100G_UNREADABLE": "“每 100 g”那一栏没读清楚，已按“每份”那一栏填写，请对照包装核对。",
+  "warning.NUTRITION_ML_AS_G": "标签用的是 mL，已按 1 mL ≈ 1 g 换算（“每 100 mL”当作“每 100 g”），请对照包装核对。"
 }

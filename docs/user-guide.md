@@ -73,8 +73,9 @@ The food name is optional. When done, tap **Use this food**.
 5. **Check the numbers against the nutrition table on the package** and correct them if needed. If they came from the nutrition table photo, you must first tick "I have checked the carbohydrate value against the package" before **Use this food** works. You still weigh the food and enter the weight yourself.
 6. If nothing could be recognised, the page explains what happened with the barcode and with the nutrition table. Take the photo again, **type the barcode number** below and tap **Look up**, or tap **Fill in the label by hand**.
 
-- The photo is processed on your phone and is not uploaded; only the barcode number is sent to the server. The first time a nutrition table is read, about 8 MB of recognition files are downloaded.
+- The photo is processed on your phone and is not uploaded; only the barcode number is sent to the server. The first time a nutrition table is read, about 20 MB of recognition files are downloaded; after that they are kept on the phone.
 - Text recognition can misread, **most often by dropping a decimal point** (for example reading 2.5 g as 25 g), so always check numbers that came from the nutrition table. If the per-serving and per-100 g values on the same line don't agree, the tool assumes it misread them and **fills nothing in**, explaining why; if the per-100 g value could not be read clearly, the per-serving values are used instead and you are told so.
+- Labels for liquids such as milk or drinks give values "per 100 mL" and servings like "250 mL". The tool takes **1 mL as about 1 g** ("per 100 mL" as "per 100 g") and tells you so. Enter the amount in millilitres as the weight too, e.g. 200 g for 200 mL.
 - Open Food Facts data is entered by volunteers and may be wrong or out of date.
 - Photographing a meal itself (recognising dishes) is not available yet.
 

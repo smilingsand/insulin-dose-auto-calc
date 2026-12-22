@@ -280,6 +280,5 @@ def test_b14_recognition_and_barcode_params():
     # 第二版（2026-12-21）：找不到条码时识别营养表，预填后须用户勾选“已核对”
     assert PARAMS.recognition.nutrition_photo_enabled is True
     assert PARAMS.recognition.image_max_px >= 200
-    assert set(PARAMS.recognition.ocr_languages) == {"eng", "chi_sim"}
-    assert PARAMS.recognition.ocr_page_seg_mode == 4  # 整张图当一栏逐行读（2026-12-22）
+    assert PARAMS.recognition.ocr_timeout_s > 0
     assert PARAMS.barcode.lookup_timeout_s > 0

@@ -1,7 +1,9 @@
-// 把识别用的库文件和语言数据从 node_modules 复制到 public/（T30 D8：放在本站，不从第三方 CDN 加载）。
+// 把识别用的引擎和模型从 node_modules 复制到 public/（T30 D8：放在本站，不从第三方 CDN 加载）。
 // 在 dev / build 之前自动运行（package.json 的 predev / prebuild）。复制结果不进 git（见 .gitignore）。
-// 语言列表来自根目录 params.json 的 recognition.ocr_languages。
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+// 营养表文字识别（2026-12-22 由 tesseract 换成 PaddleOCR）：
+//   - 运行引擎 onnxruntime-web（wasm 版，约 15 MB）→ public/ocr/ort/
+//   - PP-OCRv4 手机版文字检测 + 识别模型和字表（@gutenye/ocr-models，约 15.6 MB）→ public/ocr/models/
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,17 +18,17 @@ function copy(from, toDir, name = from.split(/[\\/]/).pop()) {
 }
 
 const ocr = join(root, 'public', 'ocr')
+rmSync(ocr, { recursive: true, force: true }) // 先清掉旧文件（包括以前的 tesseract 文件）
 if (params.recognition.nutrition_photo_enabled) {
-  copy(join(nm, 'tesseract.js', 'dist', 'worker.min.js'), ocr)
-  // tesseract 按设备能力在这些文件里选一个（只下载其中一个）
-  for (const f of readdirSync(join(nm, 'tesseract.js-core'))) {
-    if (f.endsWith('.wasm.js')) copy(join(nm, 'tesseract.js-core', f), join(ocr, 'core'))
+  // 引擎原样放在本站、不经 Vite 打包：多线程时引擎会用它自己的文件再开子线程，打包后的代码块在子线程里跑不了。
+  // bundle 版的 JS 会在同一目录找 wasm
+  for (const f of ['ort.wasm.bundle.min.mjs', 'ort-wasm-simd-threaded.wasm']) {
+    copy(join(nm, 'onnxruntime-web', 'dist', f), join(ocr, 'ort'))
   }
-  for (const lang of params.recognition.ocr_languages) {
-    copy(join(nm, '@tesseract.js-data', lang, '4.0.0_best_int', `${lang}.traineddata.gz`), join(ocr, 'lang'))
+  const models = join(nm, '@gutenye', 'ocr-models', 'assets')
+  for (const f of ['ch_PP-OCRv4_det_infer.onnx', 'ch_PP-OCRv4_rec_infer.onnx', 'ppocr_keys_v1.txt']) {
+    copy(join(models, f), join(ocr, 'models'))
   }
-} else {
-  rmSync(ocr, { recursive: true, force: true }) // 拍营养表关闭时不部署文字识别文件（约 30 MB）
 }
 copy(join(nm, 'zxing-wasm', 'dist', 'reader', 'zxing_reader.wasm'), join(root, 'public', 'barcode'))
 console.log(`recognition assets copied (text recognition: ${params.recognition.nutrition_photo_enabled ? 'on' : 'off'})`)
