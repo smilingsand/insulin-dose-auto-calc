@@ -1,54 +1,28 @@
 // 营养表文字识别（T30.3）：PaddleOCR（PP-OCRv4 手机版模型，中英文）在浏览器里识别，照片不上传（T30 D5）。
 // 2026-12-22 由 tesseract 换成 PaddleOCR：用户真实照片 5 张里 tesseract 只读对 1 张，PaddleOCR 5 张都读对（T30 spec 8.8）。
-// 运行引擎和模型都从本站 /ocr/ 加载（T30 D8，由 scripts/copy-recognition-assets.mjs 复制），只在第一次使用时下载；
-// 下载后存进浏览器的 Cache Storage，之后断网也能识别。
-// 识别结果是一个个文字块，由 ocrLines 按位置拼成行，再交给 nutritionParse。
-import type { OrtModule, PaddleOcrService } from 'paddleocr'
+// 识别在后台线程 ocrWorker.ts 里运行（页面不卡、提示能正常切换）；运行引擎和模型第一次从本站下载，
+// 之后从 Cache Storage 读。识别结果是一个个文字块，由 ocrLines 按位置拼成行，再交给 nutritionParse。
 import { RECOGNITION } from '../params'
 import { boxesToLines, type TextBox } from './ocrLines'
+import type { OcrStage, OcrWorkerRequest, OcrWorkerResponse } from './ocrProtocol'
 
-const BASE = '/ocr'
-const MODELS = `${BASE}/models`
-// 运行引擎原样从本站加载、不经 Vite 打包（多线程时它用自己的文件开子线程），见 scripts/copy-recognition-assets.mjs
-const ORT_URL = `${BASE}/ort/ort.wasm.bundle.min.mjs`
-const CACHE_NAME = 'ocr-ppocrv4-mobile-v1' // 换模型时改名，旧缓存不再使用
+export type { OcrStage } from './ocrProtocol'
 
-let servicePromise: Promise<PaddleOcrService> | null = null
+let worker: Worker | null = null
+let nextId = 1
 
-export type OcrStage = 'loading' | 'recognizing'
-
-async function fetchCached(url: string): Promise<Response> {
-  const cache = typeof caches === 'undefined' ? null : await caches.open(CACHE_NAME).catch(() => null)
-  const hit = await cache?.match(url)
-  if (hit) return hit
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`OCR file ${url}: HTTP ${res.status}`)
-  await cache?.put(url, res.clone()).catch(() => undefined) // 存不进去（空间不够、隐私模式）也照样识别
-  return res
+function getWorker(): Worker {
+  worker ??= new Worker(new URL('./ocrWorker.ts', import.meta.url), { type: 'module' })
+  return worker
 }
 
-async function createService(): Promise<PaddleOcrService> {
-  const [ort, { PaddleOcrService, parseRecognitionDictionary }] = await Promise.all([
-    // 用完整网址：开发模式下 Vite 会给以“/”开头的动态 import 加 ?import，导致加载失败
-    import(/* @vite-ignore */ new URL(ORT_URL, location.href).href) as Promise<typeof import('onnxruntime-web/wasm')>,
-    import('paddleocr'),
-  ])
-  const [det, rec, dict] = await Promise.all([
-    fetchCached(`${MODELS}/ch_PP-OCRv4_det_infer.onnx`).then((r) => r.arrayBuffer()),
-    fetchCached(`${MODELS}/ch_PP-OCRv4_rec_infer.onnx`).then((r) => r.arrayBuffer()),
-    fetchCached(`${MODELS}/ppocr_keys_v1.txt`).then((r) => r.text()),
-  ])
-  // PP-OCRv4 和 v5 手机版的前后处理相同，用 v5 手机版的预设
-  return PaddleOcrService.createInstance({
-    // onnxruntime-web 的类型声明有多个重载，和 paddleocr 要求的单一签名对不上；运行时是同一个接口
-    ort: ort as unknown as OrtModule,
-    modelPreset: 'PP-OCRv5_mobile',
-    detection: { modelBuffer: det },
-    recognition: { modelBuffer: rec, charactersDictionary: parseRecognitionDictionary(dict) },
-  })
+// 卡住或出错时整个停掉后台线程（释放内存），下次重新创建：文件从缓存读，不会重新下载
+function dropWorker() {
+  worker?.terminate()
+  worker = null
 }
 
-async function pixelsOf(image: Blob): Promise<{ width: number; height: number; data: Uint8Array }> {
+async function pixelsOf(image: Blob): Promise<Omit<OcrWorkerRequest, 'id'>> {
   const bitmap = await createImageBitmap(image)
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width
@@ -57,45 +31,51 @@ async function pixelsOf(image: Blob): Promise<{ width: number; height: number; d
   ctx.drawImage(bitmap, 0, 0)
   bitmap.close()
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  return { width: canvas.width, height: canvas.height, data: new Uint8Array(data.buffer) }
+  return { width: canvas.width, height: canvas.height, data: data.buffer as ArrayBuffer }
 }
 
-// 识别卡住时不让页面一直等（2026-12-22 发现：引擎出错时可能既不报错也不结束）
-function withTimeout<T>(p: Promise<T>, seconds: number): Promise<T> {
+function runInWorker(pixels: Omit<OcrWorkerRequest, 'id'>, onStage?: (stage: OcrStage) => void): Promise<TextBox[]> {
+  const w = getWorker()
+  const id = nextId++
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`OCR timed out after ${seconds} s`)), seconds * 1000)
-    p.then(
-      (v) => {
-        clearTimeout(timer)
-        resolve(v)
-      },
-      (e: unknown) => {
-        clearTimeout(timer)
-        reject(e)
-      },
-    )
+    // 识别卡住时不让页面一直等（引擎出错时可能既不报错也不结束）。每进入一个阶段重新计时；
+    // 第一次下载文件时不计时（手机网络慢时下载可能超过时限）
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const restartTimer = (stage: OcrStage | null) => {
+      if (timer) clearTimeout(timer)
+      timer =
+        stage === 'downloading'
+          ? null
+          : setTimeout(() => finish(new Error(`OCR timed out after ${RECOGNITION.ocrTimeoutS} s`)), RECOGNITION.ocrTimeoutS * 1000)
+    }
+    const onMessage = ({ data: msg }: MessageEvent<OcrWorkerResponse>) => {
+      if (msg.type === 'stage') {
+        onStage?.(msg.stage)
+        restartTimer(msg.stage)
+      } else if (msg.id === id) {
+        if (msg.type === 'result') finish(null, msg.boxes)
+        else finish(new Error(msg.message))
+      }
+    }
+    const onError = (e: ErrorEvent) => finish(new Error(`OCR worker: ${e.message || 'failed to start'}`))
+    function finish(err: Error | null, boxes: TextBox[] = []) {
+      if (timer) clearTimeout(timer)
+      w.removeEventListener('message', onMessage)
+      w.removeEventListener('error', onError)
+      if (err) {
+        dropWorker()
+        reject(err)
+      } else resolve(boxes)
+    }
+    w.addEventListener('message', onMessage)
+    w.addEventListener('error', onError)
+    restartTimer(null)
+    w.postMessage({ id, ...pixels } satisfies OcrWorkerRequest, [pixels.data])
   })
 }
 
 export async function recognizeText(image: Blob, onStage?: (stage: OcrStage) => void): Promise<string> {
-  onStage?.('loading')
-  if (!servicePromise) {
-    servicePromise = createService().catch((e: unknown) => {
-      servicePromise = null // 下次重试
-      throw e
-    })
-  }
-  const [service, pixels] = await Promise.all([servicePromise, pixelsOf(image)])
-  onStage?.('recognizing')
-  let results
-  try {
-    results = await withTimeout(service.recognize(pixels), RECOGNITION.ocrTimeoutS)
-  } catch (e) {
-    servicePromise = null // 卡住或出错：下次重新创建（照片不会重复上传，模型从缓存读）
-    throw e
-  }
-  const boxes: TextBox[] = results.flatMap(({ text, box }) =>
-    box.points ? [{ text, points: box.points.map((p) => [p.x, p.y] as const) }] : [],
-  )
+  onStage?.('starting')
+  const boxes = await runInWorker(await pixelsOf(image), onStage)
   return boxesToLines(boxes).join('\n')
 }

@@ -18,6 +18,8 @@ export default defineConfig({
     headers: CROSS_ORIGIN_ISOLATION,
   },
   preview: { headers: CROSS_ORIGIN_ISOLATION },
+  // 文字识别的后台线程要动态 import 运行引擎，需要 ES 模块格式（默认 iife 不支持）
+  worker: { format: 'es' },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],

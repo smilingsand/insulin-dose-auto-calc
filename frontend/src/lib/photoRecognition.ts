@@ -13,7 +13,13 @@ import { shrinkImage } from './image'
 import { parseNutritionText } from './nutritionParse'
 import { recognizeText, type OcrStage } from './ocr'
 
-export type PhotoStage = 'barcode' | 'lookup' | 'ocrLoading' | 'ocrReading' | 'food'
+export type PhotoStage = 'barcode' | 'lookup' | 'ocrStarting' | 'ocrDownloading' | 'ocrReading' | 'food'
+
+const OCR_STAGE: Record<OcrStage, PhotoStage> = {
+  starting: 'ocrStarting',
+  downloading: 'ocrDownloading', // 只有缓存里缺文件（第一次使用）时才会出现
+  recognizing: 'ocrReading',
+}
 
 export interface PhotoDeps {
   decodeBarcode: (image: Blob) => Promise<string | null>
@@ -74,11 +80,9 @@ export async function recognizePhoto(
   // ② 营养表
   let nutrition: PhotoFailure['nutrition'] = null
   if (deps.nutritionEnabled) {
-    onStage('ocrLoading')
+    onStage('ocrStarting')
     try {
-      const text = await deps.recognizeText(await deps.shrinkImage(image), (s) =>
-        onStage(s === 'loading' ? 'ocrLoading' : 'ocrReading'),
-      )
+      const text = await deps.recognizeText(await deps.shrinkImage(image), (s) => onStage(OCR_STAGE[s]))
       const parsed = parseNutritionText(text)
       if (parsed.ok) {
         const d = parsed.draft

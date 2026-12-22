@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { BarcodeResponse } from '../types/recognition'
 import { PHOTO_BARCODE_NO_CARB, recognizePhoto, type PhotoDeps } from './photoRecognition'
+import type { OcrStage } from './ocrProtocol'
 
 const CODE = '9300650430419'
 const CHEESE: BarcodeResponse = {
@@ -111,12 +112,14 @@ describe('recognizePhoto', () => {
     const stages: string[] = []
     await recognizePhoto(photo, (s) => stages.push(s), deps({
       lookupBarcode: vi.fn(async () => NO_CARB),
-      recognizeText: vi.fn(async (_b: Blob, onStage: (s: 'loading' | 'recognizing') => void) => {
-        onStage('loading')
+      recognizeText: vi.fn(async (_b: Blob, onStage: (s: OcrStage) => void) => {
+        onStage('starting')
+        onStage('downloading')
+        onStage('starting')
         onStage('recognizing')
         return TABLE
       }),
     }))
-    expect(stages).toEqual(['barcode', 'lookup', 'ocrLoading', 'ocrLoading', 'ocrReading'])
+    expect(stages).toEqual(['barcode', 'lookup', 'ocrStarting', 'ocrStarting', 'ocrDownloading', 'ocrStarting', 'ocrReading'])
   })
 })
