@@ -186,11 +186,12 @@
   "error.NUTRITION_AMBIGUOUS": "Several different carbohydrate values were found. Fill it in by hand.",
   "error.NUTRITION_COLUMN_UNKNOWN": "Could not tell which column is per 100 g and which is per serving (per 100 mL is not used). Fill it in by hand.",
   "error.NUTRITION_NO_SERVING_SIZE": "Found carbohydrate per serving but not the serving size. Fill it in by hand.",
+  "error.NUTRITION_INCONSISTENT": "The per-serving and per-100 g carbohydrate values don't agree, so the photo was probably misread (e.g. a lost decimal point). They were not used. Take the photo again or fill it in by hand.",
+  "error.NUTRITION_UNIT_UNREADABLE": "A carbohydrate value was read without its unit (e.g. “g” read as “9”), so it was not used. Take the photo again or fill it in by hand.",
   "warning.BARCODE_NO_CARB": "Open Food Facts has no carbohydrate value for this product. Fill it in from the package.",
   "warning.BARCODE_CARB_OUT_OF_RANGE": "The carbohydrate value in Open Food Facts looks wrong and was not used. Fill it in from the package.",
   "warning.NUTRITION_MAY_INCLUDE_FIBER": "This looks like a US-style label: “Total Carbohydrate” includes dietary fibre, so the dose may be too high. Please consult your doctor.",
   "warning.PHOTO_BARCODE_NO_CARB": "The barcode gave no carbohydrate value, so the numbers below come from reading the nutrition table photo.",
-  "warning.NUTRITION_INCONSISTENT": "The per-serving and per-100 g values on the same line don't agree, so the photo may have been misread (e.g. a lost decimal point). Check carefully against the package.",
   "common.help": "Help",
   "help.title": "Help",
   "help.who.title": "1. Who this tool is for",
@@ -246,5 +247,6 @@
   "help.data.cn.text": "from the Food Nutrition Composition Query Platform of the National Institute for Nutrition and Health, Chinese Center for Disease Control and Prevention, and the Chinese Nutrition Society, mainly covering common Chinese foods. This tool uses about 1,350 foods from it, with carbohydrate taken as carbohydrate minus dietary fibre (when there is no fibre value, nothing is subtracted and a note is shown).",
   "help.data.off.lead": "Open Food Facts: ",
   "help.data.off.text": "the open food database looked up when you scan a barcode. It is entered by volunteers and used under the ODbL licence.",
-  "help.data.translation": "Food names in the second language were translated by AI and a few may be inaccurate; this does not affect carbohydrate values. Rights to the food data belong to their respective sources."
+  "help.data.translation": "Food names in the second language were translated by AI and a few may be inaccurate; this does not affect carbohydrate values. Rights to the food data belong to their respective sources.",
+  "warning.NUTRITION_PER100G_UNREADABLE": "The per-100 g value could not be read clearly, so the per-serving values were used. Check them against the package."
 }

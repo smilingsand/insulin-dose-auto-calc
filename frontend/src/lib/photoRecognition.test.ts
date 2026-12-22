@@ -2,7 +2,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { BarcodeResponse } from '../types/recognition'
-import { NUTRITION_INCONSISTENT } from './nutritionParse'
 import { PHOTO_BARCODE_NO_CARB, recognizePhoto, type PhotoDeps } from './photoRecognition'
 
 const CODE = '9300650430419'
@@ -61,10 +60,10 @@ describe('recognizePhoto', () => {
     }
   })
 
-  test('R03 cross-check warning survives the barcode note', async () => {
+  test('R03 a cross-check failure means no pre-fill, with the reason', async () => {
     const misread = TABLE.replace('2.5 g', '25 g')
-    expect((await draftOf(deps({ decodeBarcode: vi.fn(async () => null), recognizeText: vi.fn(async () => misread) }))).warnings)
-      .toEqual([NUTRITION_INCONSISTENT])
+    const r = await run(deps({ decodeBarcode: vi.fn(async () => null), recognizeText: vi.fn(async () => misread) }))
+    expect(r).toMatchObject({ ok: false, failure: { nutrition: { error: 'NUTRITION_INCONSISTENT' } } })
   })
 
   test('R04 neither works: report both reasons; no food step while it is switched off', async () => {

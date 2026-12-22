@@ -17,7 +17,14 @@ export async function recognizeText(image: Blob, onStage?: (stage: OcrStage) => 
       corePath: '/ocr/core',
       langPath: '/ocr/lang',
       gzip: true,
-    }).catch((e: unknown) => {
+    })
+      .then(async (worker) => {
+        // 营养表是一行一条的表格：默认的“自动分析版面”会把列切散、丢小数点，改用 params.json 里的版面模式
+        type Psm = NonNullable<Parameters<Worker['setParameters']>[0]['tessedit_pageseg_mode']>
+        await worker.setParameters({ tessedit_pageseg_mode: String(RECOGNITION.ocrPageSegMode) as Psm })
+        return worker
+      })
+      .catch((e: unknown) => {
       workerPromise = null // 下次重试
       throw e
     })

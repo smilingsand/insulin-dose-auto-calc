@@ -226,6 +226,37 @@ test('C10/R06 text recognition failure is reported with the barcode reason', asy
   expect(alert).toHaveTextContent('Nutrition table: Text recognition failed')
 })
 
+const CRACKERS_PHONE = `NUTRITION INFORMATION
+SERVING SIZE: 20 g (approx. 6 crackers)
+AVG QTY % DAILY AVG QTY
+PER SERVING INTAKE* PER 100g
+CARBOHYDRATE 12.1 g 4 % 60.69`
+
+test('C17 per-100 g value read without its unit (real phone photo): per-serving values are used, with a note', async () => {
+  mockFetch()
+  decodeBarcode.mockResolvedValue(null)
+  recognizeText.mockResolvedValue(CRACKERS_PHONE)
+  await openPhoto()
+  await upload()
+  expect(await screen.findByLabelText('Serving size')).toHaveValue('20')
+  expect(screen.getByLabelText('Carbohydrate per serving')).toHaveValue('12.1')
+  expect(screen.queryByRole('button', { name: 'Per 100 g' })).not.toBeInTheDocument() // 没识别到每 100 g
+  expect(screen.getByText(/The per-100 g value could not be read clearly/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Use this food' })).toBeDisabled() // 仍须勾选“已核对”
+})
+
+test('C18 per serving and per 100 g disagree: nothing is filled in and the reason is shown', async () => {
+  mockFetch()
+  decodeBarcode.mockResolvedValue(null)
+  recognizeText.mockResolvedValue(AU_TEXT.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE <1.0g <1% 25g'))
+  await openPhoto()
+  await upload()
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent("Nutrition table: The per-serving and per-100 g carbohydrate values don't agree")
+  expect(alert).toHaveTextContent('Recognised: CARBOHYDRATE <1.0g <1% 25g')
+  expect(screen.getByRole('tab', { name: 'Photo' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('C11 US label: per serving with the "may include fibre" warning', async () => {
   mockFetch()
   decodeBarcode.mockResolvedValue(null)

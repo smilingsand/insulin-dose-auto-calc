@@ -192,6 +192,8 @@ When the photo contains a barcode, the tool looks it up in Open Food Facts, an o
 - The data may have been entered wrongly or be out of date, so **always check it against the package** before tapping **Use this food**.
 - Labels differ between countries: Australian and European labels usually exclude dietary fibre from carbohydrate; the US "Total Carbohydrate" includes fibre, so a dose based on it may be too high.
 - If the barcode gives no carbohydrate, the tool reads the nutrition table in the photo. Text recognition can misread, most often by dropping a decimal point (reading 2.5 g as 25 g), so numbers from the nutrition table can only be used after you tick that you have checked them. Values with "<" (less than), without a unit, out of range, or contradicting each other are never filled in; the tool would rather leave it to you.
+  - "Contradicting" includes: per serving and per 100 g that don't agree (if a 20 g serving has 12.1 g, per 100 g should be about 60.5 g); and a serving of 25 g stated as "less than 1.0 g", which means per 100 g must be below 4 g, so reading 25 g is a misread.
+  - If the per-100 g value was read without its unit but the per-serving value is clear, the tool uses the serving size and carbohydrate per serving instead, and tells you.
 - The tool never estimates weight from a photo; you still weigh the food and enter the weight.
 
 ## 5. What this tool does not take into account

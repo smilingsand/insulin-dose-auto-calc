@@ -4,8 +4,10 @@
 //   - 只认带 g / 克 单位的数（%、kJ、kcal、mg 一律不用；没有单位的数字不用，防止 2.5g 被识别成 2.59）；
 //   - 带“<”的数不是精确值；超出 carb_per_100g 范围不预填；几行碳水互相矛盾不预填；
 //   - 列：每 100 g（不含每 100 mL）/ 每份，按表头出现顺序对应；判断不了就不预填；
+//   - 每 100 g 那个数没读出单位、每份那个数有单位时，退一步按“每份”预填（2026-12-22 用户确认）；
 //   - 美式标签（Total Carbohydrate + Dietary Fiber）加“可能含纤维”提示，数值不改（T30 D4）；
-//   - 交叉校验（T30 E5）：同一行有准确的每份和每 100 g、且知道每份重量时，两者对不上就加“可能识别错了”提示（不阻止）。
+//   - 交叉校验（T30 E5，2026-12-22 加严）：知道每份重量时，每 100 g 必须和每份数值对得上；每份是“< x g”时，
+//     每 100 g 不能超过 x × 100 ÷ 每份重量。对不上就不预填（NUTRITION_INCONSISTENT）。
 import { carbPer100gFromServing } from './labelCarb'
 import { inRange } from '../params'
 import type { LabelDraft } from '../types/recognition'
@@ -17,13 +19,16 @@ export type NutritionParseError =
   | 'NUTRITION_AMBIGUOUS' // 几行碳水互相矛盾
   | 'NUTRITION_COLUMN_UNKNOWN' // 判断不了哪一列是每 100 g、哪一列是每份
   | 'NUTRITION_NO_SERVING_SIZE' // 只有每份碳水，找不到每份重量
+  | 'NUTRITION_INCONSISTENT' // 每份和每 100 g 对不上（多半是读错了，例如丢了小数点）
+  | 'NUTRITION_UNIT_UNREADABLE' // 需要的数值没读出单位（例如 g 被读成 9）
 
 export type NutritionParseResult =
   | { ok: true; draft: LabelDraft }
   | { ok: false; error: NutritionParseError; evidence: string | null }
 
 export const NUTRITION_MAY_INCLUDE_FIBER = 'NUTRITION_MAY_INCLUDE_FIBER'
-export const NUTRITION_INCONSISTENT = 'NUTRITION_INCONSISTENT'
+// 每 100 g 那一栏没读出单位，改按“每份”那一栏预填
+export const NUTRITION_PER100G_UNREADABLE = 'NUTRITION_PER100G_UNREADABLE'
 
 // 标签上每份碳水通常取整到 1 g 以内：按 ±0.5 g 推算每 100 g 的合理区间，再各放宽 10%
 const SERVING_ROUNDING_G = 0.5
@@ -33,6 +38,11 @@ function consistent(per100: number, perServing: number, servingG: number): boole
   const lo = (Math.max(0, perServing - SERVING_ROUNDING_G) * 100) / servingG
   const hi = ((perServing + SERVING_ROUNDING_G) * 100) / servingG
   return per100 >= lo * (1 - CROSS_CHECK_SLACK) && per100 <= hi * (1 + CROSS_CHECK_SLACK)
+}
+
+// 每份是“< x g”：每 100 g 不能超过 x × 100 ÷ 每份重量（再放宽 10%）。例：每份 25 g 含 < 1.0 g → 每 100 g < 4 g
+function belowServingLimit(per100: number, servingBelow: number, servingG: number): boolean {
+  return per100 <= ((servingBelow * 100) / servingG) * (1 + CROSS_CHECK_SLACK)
 }
 
 const CARB_LINE = /carbohydrate|碳水化合物/i
@@ -51,6 +61,11 @@ interface GramValue {
   lessThan: boolean
 }
 
+// 一格：带 g 单位的数，或没有单位的数（unit 为 false）。%、kJ、kcal、mg 不算格
+interface Cell extends GramValue {
+  hasUnit: boolean
+}
+
 type Column = 'per100g' | 'perServing'
 
 function normalize(text: string): string {
@@ -60,11 +75,13 @@ function normalize(text: string): string {
     .replace(/＜/g, '<')
 }
 
-function gramValues(afterLabel: string): GramValue[] {
-  const out: GramValue[] = []
+function cellsOf(afterLabel: string): Cell[] {
+  const out: Cell[] = []
   for (const m of afterLabel.matchAll(TOKEN)) {
     const unit = m[3]?.toLowerCase()
-    if (unit === 'g' || unit === '克') out.push({ value: Number(m[2]), lessThan: Boolean(m[1]) })
+    if (unit === undefined || unit === 'g' || unit === '克') {
+      out.push({ value: Number(m[2]), lessThan: Boolean(m[1]), hasUnit: unit !== undefined })
+    }
   }
   return out
 }
@@ -91,26 +108,36 @@ function servingSize(text: string): number | null {
 }
 
 type LineResult =
-  | { ok: true; mode: 'per100g'; carbPer100g: number; servingExact: number | null }
-  | { ok: true; mode: 'perServing'; carbPerServing: number }
+  | { ok: true; mode: 'per100g'; carbPer100g: number; serving: GramValue | null }
+  | { ok: true; mode: 'perServing'; carbPerServing: number; per100Unreadable: boolean }
   | { ok: false; error: NutritionParseError }
 
+// 按列取出每 100 g / 每份。先只看带单位的数（个数和列数一致就按顺序对应）；
+// 不一致时再把没有单位的数也算作一格，格数和列数一致就按位置对应，但只采用带单位的格。
 function parseCarbLine(line: string, columns: Column[]): LineResult {
   const label = CARB_LINE.exec(line)
-  const values = gramValues(line.slice((label?.index ?? 0) + (label?.[0].length ?? 0)))
-  if (values.length === 0) return { ok: false, error: 'NUTRITION_NOT_FOUND' }
-  if (columns.length === 0 || values.length !== columns.length) return { ok: false, error: 'NUTRITION_COLUMN_UNKNOWN' }
-  const byColumn = new Map(columns.map((c, i) => [c, values[i]]))
+  const cells = cellsOf(line.slice((label?.index ?? 0) + (label?.[0].length ?? 0)))
+  const grams = cells.filter((c) => c.hasUnit)
+  const unitless = cells.length > grams.length
+  if (grams.length === 0) return { ok: false, error: unitless ? 'NUTRITION_UNIT_UNREADABLE' : 'NUTRITION_NOT_FOUND' }
+  if (columns.length === 0) return { ok: false, error: 'NUTRITION_COLUMN_UNKNOWN' }
+  let row: Cell[]
+  if (grams.length === columns.length) row = grams
+  else if (cells.length === columns.length) row = cells
+  else return { ok: false, error: unitless ? 'NUTRITION_UNIT_UNREADABLE' : 'NUTRITION_COLUMN_UNKNOWN' }
+
+  const byColumn = new Map(columns.map((c, i) => [c, row[i]]))
   const per100 = byColumn.get('per100g')
   const serving = byColumn.get('perServing')
-  if (per100) {
+  const servingOk = serving?.hasUnit ? serving : null
+  if (per100?.hasUnit) {
     if (per100.lessThan) return { ok: false, error: 'NUTRITION_LESS_THAN' }
-    const servingExact = serving && !serving.lessThan ? serving.value : null
-    return { ok: true, mode: 'per100g', carbPer100g: per100.value, servingExact }
+    return { ok: true, mode: 'per100g', carbPer100g: per100.value, serving: servingOk }
   }
-  if (!serving) return { ok: false, error: 'NUTRITION_COLUMN_UNKNOWN' }
-  if (serving.lessThan) return { ok: false, error: 'NUTRITION_LESS_THAN' }
-  return { ok: true, mode: 'perServing', carbPerServing: serving.value }
+  // 没有每 100 g，或它没读出单位：退一步用每份（只用带单位的数）
+  if (!servingOk) return { ok: false, error: per100 || serving ? 'NUTRITION_UNIT_UNREADABLE' : 'NUTRITION_COLUMN_UNKNOWN' }
+  if (servingOk.lessThan) return { ok: false, error: per100 ? 'NUTRITION_UNIT_UNREADABLE' : 'NUTRITION_LESS_THAN' }
+  return { ok: true, mode: 'perServing', carbPerServing: servingOk.value, per100Unreadable: per100 !== undefined }
 }
 
 export function parseNutritionText(text: string): NutritionParseResult {
@@ -142,20 +169,20 @@ export function parseNutritionText(text: string): NutritionParseResult {
   if (r.ok && r.mode === 'per100g') {
     if (!inRange('carb_per_100g', r.carbPer100g)) return { ok: false, error: 'NUTRITION_OUT_OF_RANGE', evidence }
     const servingG = servingSize(all)
-    const checked =
-      r.servingExact !== null && servingG !== null && !consistent(r.carbPer100g, r.servingExact, servingG)
-        ? [...warnings, NUTRITION_INCONSISTENT]
-        : warnings
+    const s = r.serving
+    if (s && servingG !== null) {
+      const ok = s.lessThan ? belowServingLimit(r.carbPer100g, s.value, servingG) : consistent(r.carbPer100g, s.value, servingG)
+      if (!ok) return { ok: false, error: 'NUTRITION_INCONSISTENT', evidence }
+    }
     return {
       ok: true,
       draft: {
         ...base,
-        warnings: checked,
         mode: 'per100g',
         carbPer100g: r.carbPer100g,
         servingWeightG: servingG,
         // 同一行有准确的每份数值、且知道每份重量时，也预填“每份”
-        carbPerServing: servingG !== null ? r.servingExact : null,
+        carbPerServing: servingG !== null && s && !s.lessThan ? s.value : null,
       },
     }
   }
@@ -166,7 +193,14 @@ export function parseNutritionText(text: string): NutritionParseResult {
     if (per100 === null || !inRange('carb_per_100g', per100)) return { ok: false, error: 'NUTRITION_OUT_OF_RANGE', evidence }
     return {
       ok: true,
-      draft: { ...base, mode: 'perServing', carbPer100g: null, servingWeightG: weight, carbPerServing: r.carbPerServing },
+      draft: {
+        ...base,
+        warnings: r.per100Unreadable ? [...warnings, NUTRITION_PER100G_UNREADABLE] : warnings,
+        mode: 'perServing',
+        carbPer100g: null,
+        servingWeightG: weight,
+        carbPerServing: r.carbPerServing,
+      },
     }
   }
   return { ok: false, error: 'NUTRITION_NOT_FOUND', evidence }

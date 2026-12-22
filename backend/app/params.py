@@ -81,6 +81,7 @@ class Recognition(_Section):
     food_photo_enabled: bool
     image_max_px: int = Field(ge=200)
     ocr_languages: tuple[str, ...] = Field(min_length=1)
+    ocr_page_seg_mode: int = Field(ge=0, le=13)  # tesseract PSM，只有前端使用
 
 
 class Barcode(_Section):

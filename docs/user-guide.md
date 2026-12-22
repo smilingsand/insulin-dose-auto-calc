@@ -74,7 +74,7 @@ The food name is optional. When done, tap **Use this food**.
 6. If nothing could be recognised, the page explains what happened with the barcode and with the nutrition table. Take the photo again, **type the barcode number** below and tap **Look up**, or tap **Fill in the label by hand**.
 
 - The photo is processed on your phone and is not uploaded; only the barcode number is sent to the server. The first time a nutrition table is read, about 8 MB of recognition files are downloaded.
-- Text recognition can misread, **most often by dropping a decimal point** (for example reading 2.5 g as 25 g), so always check numbers that came from the nutrition table. If the per-serving and per-100 g values on the same line don't agree, the page warns that the photo may have been misread.
+- Text recognition can misread, **most often by dropping a decimal point** (for example reading 2.5 g as 25 g), so always check numbers that came from the nutrition table. If the per-serving and per-100 g values on the same line don't agree, the tool assumes it misread them and **fills nothing in**, explaining why; if the per-100 g value could not be read clearly, the per-serving values are used instead and you are told so.
 - Open Food Facts data is entered by volunteers and may be wrong or out of date.
 - Photographing a meal itself (recognising dishes) is not available yet.
 
@@ -130,6 +130,8 @@ As soon as you change any input, the old result disappears and you must tap **Ca
 | Cannot reach the server. Check your connection and try again. | No internet, or the service is temporarily unavailable. | Check your connection and try again. |
 | Couldn't read a carbohydrate value from this photo. | No barcode was found or it had no carbohydrate, and the nutrition table could not be read either. The reasons for each are listed below it. | Take the photo again closer, type the barcode number, or tap **Fill in the label by hand**. |
 | This product is not in Open Food Facts. / Could not look up the barcode right now. | The barcode was not found, or the lookup service is temporarily unavailable. | Photograph the nutrition table, or tap **Fill in the label by hand** and copy the package. |
+| Nutrition table: The per-serving and per-100 g carbohydrate values don't agree… / Nutrition table: A carbohydrate value was read without its unit… | The photo was misread (e.g. a lost decimal point, or "g" read as "9"), so the tool did not use it. | Take the photo again closer, or tap **Fill in the label by hand**. |
+| The per-100 g value could not be read clearly, so the per-serving values were used. Check them against the package. | The per-100 g value was unclear, so serving size and carbohydrate per serving were used. | Check against the package before using it. |
 | Open Food Facts has no carbohydrate value for this product. Fill it in from the package. | The product was found, but without a carbohydrate value. | Enter the package value in **Carbohydrate per 100 g**. |
 
 ## 5. Add it to your phone's home screen

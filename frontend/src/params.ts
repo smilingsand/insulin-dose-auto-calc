@@ -40,4 +40,5 @@ export const RECOGNITION = {
   foodPhotoEnabled: raw.recognition.food_photo_enabled as boolean,
   imageMaxPx: raw.recognition.image_max_px,
   ocrLanguages: raw.recognition.ocr_languages,
+  ocrPageSegMode: raw.recognition.ocr_page_seg_mode as number,
 } as const

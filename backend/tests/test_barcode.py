@@ -281,4 +281,5 @@ def test_b14_recognition_and_barcode_params():
     assert PARAMS.recognition.nutrition_photo_enabled is True
     assert PARAMS.recognition.image_max_px >= 200
     assert set(PARAMS.recognition.ocr_languages) == {"eng", "chi_sim"}
+    assert PARAMS.recognition.ocr_page_seg_mode == 4  # 整张图当一栏逐行读（2026-12-22）
     assert PARAMS.barcode.lookup_timeout_s > 0

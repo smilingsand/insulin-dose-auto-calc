@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { draftFromBarcode } from './barcodeDraft'
 import { isGtinFormat } from './gtin'
-import { NUTRITION_INCONSISTENT, NUTRITION_MAY_INCLUDE_FIBER, parseNutritionText } from './nutritionParse'
+import { NUTRITION_MAY_INCLUDE_FIBER, NUTRITION_PER100G_UNREADABLE, parseNutritionText } from './nutritionParse'
 
 // 样本 1：澳洲奶酪（proj-info/source/t30-samples/au-philly-cream-cheese.jpg）
 const AU_CHEESE = `NUTRITION INFORMATION
@@ -106,10 +106,13 @@ describe('parseNutritionText', () => {
   })
 
   test('P06 numbers without a unit are never used (2.5g misread as 2.59)', () => {
+    // 不采用，并说明真实原因“没读出单位”（2026-12-22）
     expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE <1.0 g <1% 2.59'))).toBe(
-      'NUTRITION_COLUMN_UNKNOWN',
+      'NUTRITION_UNIT_UNREADABLE',
     )
-    expect(errorOf(CN_PER_100G.replace('碳水化合物 62.3克 21%', '碳水化合物 62.3 21%'))).toBe('NUTRITION_NOT_FOUND')
+    expect(errorOf(CN_PER_100G.replace('碳水化合物 62.3克 21%', '碳水化合物 62.3 21%'))).toBe('NUTRITION_UNIT_UNREADABLE')
+    // 一个数都没有
+    expect(errorOf(CN_PER_100G.replace('碳水化合物 62.3克 21%', '碳水化合物 21%'))).toBe('NUTRITION_NOT_FOUND')
   })
 
   test('P07 a "less than" value is not exact and is not filled in', () => {
@@ -149,16 +152,56 @@ describe('parseNutritionText', () => {
     expect(errorOf('Amount per serving\nTotal Carbohydrate 37g 13%')).toBe('NUTRITION_NO_SERVING_SIZE')
   })
 
-  test('P13 cross-check: per serving and per 100 g disagree (decimal point lost) → warning, value still pre-filled', () => {
+  test('P13 cross-check: per serving and per 100 g disagree (decimal point lost) → not filled in', () => {
     const misread = AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 0.6 g 1% 25 g')
-    expect(draftOf(misread)).toMatchObject({ carbPer100g: 25, warnings: [NUTRITION_INCONSISTENT] })
-    // 读对时一致，没有提示
+    expect(errorOf(misread)).toBe('NUTRITION_INCONSISTENT')
+    // 读对时一致
     expect(draftOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 0.6 g 1% 2.5 g')).warnings).toEqual([])
+  })
+
+  test('P16 "<" per serving sets an upper limit for per 100 g (cheese: < 1.0 g per 25 g → below 4 g)', () => {
+    // 2026-12-22 实测：奶酪照片被读成 <1.0g <1% 25g
+    expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE <1.0g <1% 25g'))).toBe('NUTRITION_INCONSISTENT')
+    // 读对的 2.5 g 在上限以内；每份是“<”，不预填每份
+    expect(draftOf(AU_CHEESE)).toMatchObject({ mode: 'per100g', carbPer100g: 2.5, carbPerServing: null })
   })
 
   test('P14 cross-check: consistent per-serving and per-100 g values give no warning', () => {
     const eu2 = 'Nutrition per 100 g | per portion (30 g)\nCarbohydrate 62.3 g 18.7 g\nof which sugars 3.1 g 0.9 g'
     expect(draftOf(eu2)).toMatchObject({ carbPer100g: 62.3, servingWeightG: 30, carbPerServing: 18.7, warnings: [] })
+  })
+
+  // 2026-12-22 用户手机实测的饼干营养表（每份 20 g；碳水每份 12.1 g、每 100 g 60.6 g）
+  const CRACKERS = (carbLine: string) => `NUTRITION INFORMATION
+SERVINGS PER PACKAGE: approx. 11
+SERVING SIZE: 20 g (approx. 6 crackers)
+AVG QTY % DAILY AVG QTY
+PER SERVING INTAKE* PER 100g
+PER SERVING
+${carbLine}
+- SUGARS 1.5 g 2 % 7.6 g`
+
+  test('P15 per-100 g value without its unit ("g" read as "9"): fall back to the per-serving column', () => {
+    expect(draftOf(CRACKERS('CARBOHYDRATE 12.1 g 4 % 60.69'))).toMatchObject({
+      mode: 'perServing', carbPer100g: null, servingWeightG: 20, carbPerServing: 12.1,
+      warnings: [NUTRITION_PER100G_UNREADABLE], evidence: 'CARBOHYDRATE 12.1 g 4 % 60.69',
+    })
+    // 读对时两种都预填
+    expect(draftOf(CRACKERS('CARBOHYDRATE 12.1 g 4 % 60.6 g'))).toMatchObject({
+      mode: 'per100g', carbPer100g: 60.6, servingWeightG: 20, carbPerServing: 12.1, warnings: [],
+    })
+    // 每 100 g 有单位、每份没读出单位：只用每 100 g
+    expect(draftOf(CRACKERS('CARBOHYDRATE 12.19 4 % 60.6 g'))).toMatchObject({ mode: 'per100g', carbPer100g: 60.6, carbPerServing: null })
+    // 两个小数点都丢了：606 g 超出范围；每份退路也换算超范围
+    expect(errorOf(CRACKERS('CARBOHYDRATE 121g 4% 606g'))).toBe('NUTRITION_OUT_OF_RANGE')
+  })
+
+  test('P17 a value without its unit is reported as such, not as an unknown column', () => {
+    // 奶酪实测：2.5 g 读成 259，每份又是“<”，没有可用的数
+    expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE <1.0g <1% 259'))).toBe('NUTRITION_UNIT_UNREADABLE')
+    expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 1.09 <1% 259'))).toBe('NUTRITION_UNIT_UNREADABLE')
+    // 多出一个无单位的数，格数对不上
+    expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 0.6 g 1% 259 1'))).toBe('NUTRITION_UNIT_UNREADABLE')
   })
 
   test('full-width digits and units are normalised', () => {
