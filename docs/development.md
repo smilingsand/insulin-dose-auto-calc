@@ -31,6 +31,8 @@ Shortcut: `npm run lint` and `npm run test` run the backend and frontend checks 
 
 ## 3. Common changes
 
+More detailed maintainer notes are in `docs/developers/` (Chinese only): [params.json reference](developers/params-guide-CN.md), [scripts](developers/scripts-guide-CN.md), [publishing to the internet with Vercel](developers/release-guide-CN.md).
+
 ### Changing a number (ranges, low blood glucose threshold, search counts, initial parameters)
 
 Edit `params.json` in the project root; see section 5 of [How the System Is Built](architecture.md).

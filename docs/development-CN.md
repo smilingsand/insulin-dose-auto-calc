@@ -31,9 +31,11 @@ npm --prefix frontend run test       # 前端自动测试
 
 ## 3. 常见修改怎么做
 
+更详细的维护说明在 `docs/developers/`（只有中文版）：[params.json 参数说明](developers/params-guide-CN.md)、[scripts 脚本说明](developers/scripts-guide-CN.md)、[发布到互联网（Vercel）](developers/release-guide-CN.md)。
+
 ### 改某个数值（范围、低血糖界限、搜索条数、初始参数）
 
-编辑根目录的 `params.json`，说明见《系统是怎么搭起来的》第 5 节。
+编辑根目录的 `params.json`，说明见《系统是怎么搭起来的》第 5 节；每个参数的详细含义和改法见 [params.json 参数说明](developers/params-guide-CN.md)。
 
 - 重启后端、重新构建前端后生效。
 - `input_ranges`（输入范围）、`safety`（低血糖界限）、`dose`（取整提示）属于安全规则，**修改前请先和医生确认**。

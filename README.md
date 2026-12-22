@@ -45,6 +45,7 @@ Before using it for the first time, read the [User Guide](docs/user-guide.md) an
 | [How the System Is Built](docs/architecture.md) | Anyone curious about the structure | Overall structure, folders, food data sources, the parameter file, future extensions |
 | [Development Guide](docs/development.md) | Anyone who wants to check or change the program | Check commands, common changes, updating food data, commit conventions |
 | [Installation and Running Guide](docs/deployment.md) | Anyone who wants to run it on their own computer | Downloading, installing, starting, and connecting a computer browser and a phone |
+| [Maintainer notes](docs/developers/) | People maintaining the project | Parameter file, data scripts, publishing to the internet (Chinese only) |
 
 Chinese versions have the same file names with a `-CN` suffix (for example `docs/user-guide-CN.md`).
 
