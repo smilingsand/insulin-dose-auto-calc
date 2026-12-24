@@ -1,4 +1,4 @@
-// 文字块拼行（lib/ocrLines.ts）。样本 __fixtures__/ocr/*.json 是 5 张真实照片（proj-info/source/t30-samples/）
+// 文字块拼行（lib/ocrLines.ts）。样本 __fixtures__/ocr/*.json 是 6 张真实照片（proj-info/source/t30-samples/）
 // 经 PaddleOCR（PP-OCRv4 手机版）识别出的文字块，测试不加载模型。
 import { describe, expect, test } from 'vitest'
 import { boxesToLines, type TextBox } from './ocrLines'
@@ -59,5 +59,11 @@ describe('real photos (PaddleOCR boxes → lines → nutrition parse)', () => {
 
   test('O13 cream cheese: per serving is "<1.0 g", so only per 100 g is filled in', () => {
     expect(draftOf('au-philly-cream-cheese')).toMatchObject({ mode: 'per100g', carbPer100g: 2.5, servingWeightG: 25, carbPerServing: null })
+  })
+
+  test('O14 "CARBOHYDRATE" on its own line, values on the "- Total" line below; serving column headed "per 25g"', () => {
+    const d = draftOf('au-total-on-next-line')
+    expect(d).toMatchObject({ mode: 'per100g', carbPer100g: 24.9, servingWeightG: 25, carbPerServing: 6.2, warnings: [] })
+    expect(d.evidence).toBe('CARBOHYDRATE - Total 6.2g 24.9g')
   })
 })

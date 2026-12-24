@@ -1,9 +1,11 @@
 // 营养成分表文字（文字识别的结果）→ 预填“标签”的内容（T30.3，规则见 proj-info/T30-spec-CN.md 2.4）。
 // 纯函数。识别出的数字直接影响碳水，所以规则偏保守：拿不准就不预填，让用户手工填写。
 //   - 只认“碳水化合物 / carbohydrate”行，排除糖、纤维、of which 行；
+//   - “碳水化合物”单独一行、数值在紧接的“- Total”行时，两行并成一行（只认 Total / 总量，不认别的名称）；
 //   - 只认带 g / 克 单位的数（%、kJ、kcal、mg 一律不用；没有单位的数字不用，防止 2.5g 被识别成 2.59）；
 //   - 带“<”的数不是精确值；超出 carb_per_100g 范围不预填；几行碳水互相矛盾不预填；
 //   - 列：每 100 g / 每份，按表头出现顺序对应；判断不了就不预填；
+//     表头不写“每份”而写“per 25g”时，和标签上的每份重量相同才当作每份那一列；
 //   - 液体标签的 mL 按 g 用（每 100 mL 当每 100 g，每份 250 mL 当 250 g），加提示（2026-12-22 用户决定）；
 //   - 每 100 g 那个数没读出单位、每份那个数有单位时，退一步按“每份”预填（2026-12-22 用户确认）；
 //   - 美式标签（Total Carbohydrate + Dietary Fiber）加“可能含纤维”提示，数值不改（T30 D4）；
@@ -50,9 +52,12 @@ function belowServingLimit(per100: number, servingBelow: number, servingG: numbe
 
 const CARB_LINE = /carbohydrate|碳水化合物/i
 const NOT_CARB_LINE = /sugar|糖|of which|其中|fib(?:re|er)|纤维/i
+// 碳水行下面的“- Total 6.2g 24.9g”：Total 后面必须直接是数值（排除 Total Fat 等）
+const TOTAL_LINE = /^\W*(?:total|总量|总计|合计)\s*:?\s*(?:<|less\s*than|小于|\d)/i
 const PER_100G = /(?:per|每|\/)\s*100\s*(?:g(?:rams?)?|克|公克|ml|毫升)(?![a-z])/i // 每 100 mL 按每 100 g 用
 const MILLILITRE = /ml|毫升/i
 const PER_SERVING = /per\s*serv(?:ing|e)|per\s*portion|每\s*份/i
+const PER_WEIGHT = /(?:per|每)\s*(\d+(?:\.\d+)?)\s*(?:g|克|ml|毫升)(?![a-z])/gi
 const SERVING_SIZE = [
   /serving\s*size.*?(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)(?![a-z])/i,
   /(?:per\s*serv(?:ing|e)|per\s*portion|每\s*份|份量)\s*[:：]?\s*[(（]?\s*(\d+(?:\.\d+)?)\s*(g|克|ml|毫升)(?![a-z])/i,
@@ -90,12 +95,27 @@ function cellsOf(afterLabel: string): Cell[] {
   return out
 }
 
+// “碳水化合物”那一行没有数值、紧接的下一行是“Total + 数值”时，并成一行
+function joinTotalLine(rawLines: string[]): string[] {
+  const out: string[] = []
+  for (const raw of rawLines) {
+    const prev = out.length ? normalize(out[out.length - 1]) : ''
+    const carbLabelOnly = CARB_LINE.test(prev) && !NOT_CARB_LINE.test(prev) && !/\d/.test(prev)
+    if (carbLabelOnly && TOTAL_LINE.test(normalize(raw))) out[out.length - 1] += ` ${raw}`
+    else out.push(raw)
+  }
+  return out
+}
+
 // 表头里“每 100 g”“每份”出现的先后顺序（只看碳水行之前的文字）
 // 另返回“每 100”那一栏是不是 mL
-function columnOrder(header: string): { columns: Column[]; per100Ml: boolean } {
+function columnOrder(header: string, servingG: number | null): { columns: Column[]; per100Ml: boolean } {
   const cols: { col: Column; at: number }[] = []
   const p100 = PER_100G.exec(header)
-  const pServ = header.search(PER_SERVING)
+  let pServ = header.search(PER_SERVING)
+  if (pServ < 0 && servingG !== null && servingG !== 100) {
+    pServ = [...header.matchAll(PER_WEIGHT)].find((m) => Number(m[1]) === servingG)?.index ?? -1
+  }
   if (p100) cols.push({ col: 'per100g', at: p100.index })
   if (pServ >= 0) cols.push({ col: 'perServing', at: pServ })
   return { columns: cols.sort((a, b) => a.at - b.at).map((c) => c.col), per100Ml: p100 !== null && MILLILITRE.test(p100[0]) }
@@ -147,15 +167,15 @@ function parseCarbLine(line: string, columns: Column[]): LineResult {
 }
 
 export function parseNutritionText(text: string): NutritionParseResult {
-  const rawLines = text.split(/\r?\n/).map((l) => l.trim())
+  const rawLines = joinTotalLine(text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
   const lines = rawLines.map(normalize)
   const carbIdx = lines.flatMap((l, i) => (CARB_LINE.test(l) && !NOT_CARB_LINE.test(l) ? [i] : []))
   if (carbIdx.length === 0) return { ok: false, error: 'NUTRITION_NOT_FOUND', evidence: null }
 
   const all = lines.join('\n')
-  const { columns, per100Ml } = columnOrder(lines.slice(0, carbIdx[0]).join('\n'))
   const serving = servingSize(all)
   const servingG = serving?.grams ?? null
+  const { columns, per100Ml } = columnOrder(lines.slice(0, carbIdx[0]).join('\n'), servingG)
   const results = carbIdx.map((i) => ({ i, r: parseCarbLine(lines[i], columns) }))
   const good = results.filter((x) => x.r.ok)
   const evidenceOf = (i: number) => rawLines[i]

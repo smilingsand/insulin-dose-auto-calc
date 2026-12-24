@@ -227,6 +227,24 @@ ${carbLine}
     expect(errorOf(AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', 'CARBOHYDRATE 0.6 g 1% 259 1'))).toBe('NUTRITION_UNIT_UNREADABLE')
   })
 
+  test('P19 carbohydrate values on the "Total" line right below the label', () => {
+    const split = (below: string) => AU_CHEESE.replace('CARBOHYDRATE <1.0 g <1% 2.5 g', `CARBOHYDRATE\n${below}`)
+    expect(draftOf(split('- Total 0.6 g 1% 2.5 g')).carbPer100g).toBe(2.5)
+    // 单位、小于号等规则照旧
+    expect(errorOf(split('- Total <1.0 g 1% 2.59'))).toBe('NUTRITION_UNIT_UNREADABLE')
+    expect(errorOf(split('- Total <1.0 g 1% <1.0 g'))).toBe('NUTRITION_LESS_THAN')
+    // 下一行不是“Total + 数值”时不取：糖、其他成分、没有名称的数字、隔了一行的 Total
+    for (const below of ['- Sugars 0.6 g 1% 2.5 g', 'Total Fat 0.6 g 1% 2.5 g', '0.6 g 1% 2.5 g', '- Sugars 0.1 g 1% 0.4 g\n- Total 0.6 g 1% 2.5 g']) {
+      expect(errorOf(split(below))).toBe('NUTRITION_NOT_FOUND')
+    }
+  })
+
+  test('P20 "per 25g" heads the serving column only when it equals the stated serving size', () => {
+    const table = (size: string) => `Serving size: ${size}\nper 25g per 100g\nCarbohydrate 6.2g 24.9g`
+    expect(draftOf(table('25g'))).toMatchObject({ mode: 'per100g', carbPer100g: 24.9, servingWeightG: 25, carbPerServing: 6.2 })
+    expect(errorOf(table('30g'))).toBe('NUTRITION_COLUMN_UNKNOWN')
+  })
+
   test('full-width digits and units are normalised', () => {
     expect(draftOf(CN_PER_100G.replace('62.3克', '６２．３克')).carbPer100g).toBe(62.3)
   })
