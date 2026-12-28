@@ -511,7 +511,7 @@ def test_direct_carb_mixed_with_foods_is_float_safe(client):
 
 
 @pytest.mark.parametrize(
-    ("carb", "ok"), [(-0.1, False), (0, True), (0.5, True), (110, True), (110.1, False)]
+    ("carb", "ok"), [(-0.1, False), (0, True), (0.5, True), (300, True), (300.1, False)]
 )
 def test_direct_carb_range(client, carb, ok):
     resp = client.post("/api/calculate", json=body([db_item(), carb_item(carb)]))

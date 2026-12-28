@@ -113,7 +113,7 @@ If a number is outside the ranges below, the tool refuses to calculate and says 
 |---|---|
 | Food weight | 1 – 3000 g |
 | Carbohydrate per 100 g (when entering a label) | 0 – 100 g |
-| Carbohydrate entered directly (each entry) | 0 – 110 g, the range of the doctor's tables; this limits each entry, not the meal total |
+| Carbohydrate entered directly (each entry) | 0 – 300 g; this limits each entry, not the meal total |
 | Current blood glucose | 1.0 – 33.3 mmol/L (below 4.0, see above) |
 | ICR (strong, weak) | above 0, up to 100 g/U |
 | ISF | above 0, up to 20 mmol/L/U |

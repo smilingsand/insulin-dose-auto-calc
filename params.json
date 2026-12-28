@@ -3,10 +3,10 @@
   "version": 1,
 
   "input_ranges": {
-    "_comment": "PRD 2.4 输入合法范围，超出返回 VALUE_OUT_OF_RANGE。max 一律含等号；min_inclusive=false 表示必须大于 min。前端设置页和计算页用同一份范围校验。carb_g 是直接输入碳水时每一项的克数（2026-12-28 用户决定，取医生原表的 0–110 g），不限制整餐合计。",
+    "_comment": "PRD 2.4 输入合法范围，超出返回 VALUE_OUT_OF_RANGE。max 一律含等号；min_inclusive=false 表示必须大于 min。前端设置页和计算页用同一份范围校验。carb_g 是直接输入碳水时每一项的克数（2026-12-28 用户决定，0–300 g），不限制整餐合计。",
     "weight_g":      { "min": 1,   "min_inclusive": true,  "max": 3000 },
     "carb_per_100g": { "min": 0,   "min_inclusive": true,  "max": 100 },
-    "carb_g":        { "min": 0,   "min_inclusive": true,  "max": 110 },
+    "carb_g":        { "min": 0,   "min_inclusive": true,  "max": 300 },
     "bg_mmol":       { "min": 1.0, "min_inclusive": true,  "max": 33.3 },
     "icr":           { "min": 0,   "min_inclusive": false, "max": 100 },
     "isf":           { "min": 0,   "min_inclusive": false, "max": 20 },

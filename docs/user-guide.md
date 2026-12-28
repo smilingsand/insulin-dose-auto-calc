@@ -81,9 +81,9 @@ The food name is optional. When done, tap **Use this food**.
 
 **Option 4: Carbs (when you already know the grams of carbohydrate)**
 
-1. Tap **Carbs** and enter the grams you will eat in **Carbohydrate amount**, from 0 to 110 g. **This is the grams of carbohydrate, not the weight of the food**: a 150 g bowl of cooked rice contains about 52 g of carbohydrate, so enter 52, not 150.
+1. Tap **Carbs** and enter the grams you will eat in **Carbohydrate amount**, from 0 to 300 g. **This is the grams of carbohydrate, not the weight of the food**: a 150 g bowl of cooked rice contains about 52 g of carbohydrate, so enter 52, not 150. The tool cannot detect this mistake and the dose would be far too large, so always check.
 2. Tap **Use this amount**. No weight is needed; the cursor moves straight to **Current blood glucose**.
-3. Above 110 g you see "Value out of range." and the amount cannot be used. Check whether you typed an extra digit.
+3. Above 300 g you see "Value out of range." and the amount cannot be used. Check whether you typed an extra digit.
 4. You can change the number in the card afterwards, or tap **+ Add food** and add more with any of the four options. Don't include a food in this number and also add it separately, or its carbohydrate is counted twice.
 
 Once a food is chosen, a blue food card appears. If you ticked nutrition items in settings, the card also shows the values per 100 g and for the weight you entered; items without data show "No data".

@@ -28,7 +28,7 @@ def test_current_values_match_prd():
     r = PARAMS.input_ranges
     assert (r.bg_mmol.min, r.bg_mmol.max) == (Decimal("1.0"), Decimal("33.3"))
     assert (r.weight_g.min, r.weight_g.max) == (1, 3000)
-    assert (r.carb_g.min, r.carb_g.min_inclusive, r.carb_g.max) == (0, True, 110)
+    assert (r.carb_g.min, r.carb_g.min_inclusive, r.carb_g.max) == (0, True, 300)
     assert (r.icr.min, r.icr.min_inclusive, r.icr.max) == (0, False, 100)
     assert PARAMS.safety.bg_hypo_below == Decimal("4.0")
     assert PARAMS.dose.rounded_down_hint == Decimal("0.5")

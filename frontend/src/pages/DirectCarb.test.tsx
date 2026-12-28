@@ -53,13 +53,13 @@ test('carbohydrate → blood glucose → dose, without choosing a food or a weig
   expect(result).not.toHaveTextContent('÷ 100')
 })
 
-test('an amount above 110 g is reported and cannot be used; 0 and 110 can', async () => {
+test('an amount above 300 g is reported and cannot be used; 0 and 300 can', async () => {
   render(<App />)
-  await enterCarb('111')
-  expect(screen.getByText(/Value out of range.*110/)).toBeInTheDocument()
+  await enterCarb('301')
+  expect(screen.getByText(/Value out of range.*300/)).toBeInTheDocument()
   expect(amountButton()).toBeDisabled()
   const input = screen.getByLabelText('Carbohydrate amount')
-  for (const ok of ['110', '0']) {
+  for (const ok of ['300', '0']) {
     await userEvent.clear(input)
     expect(amountButton()).toBeDisabled()
     await userEvent.type(input, ok)

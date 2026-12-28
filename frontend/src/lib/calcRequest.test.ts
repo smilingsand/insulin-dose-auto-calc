@@ -55,15 +55,15 @@ test('returns null when anything is missing or invalid (no default medical param
   expect(buildCalculateRequest([dbItem], 34, 'strong', settings, true)).toBeNull()
 })
 
-test('direct carbohydrate (T50): 0–110 g per entry, sent as grams without a weight', () => {
+test('direct carbohydrate (T50): 0–300 g per entry, sent as grams without a weight', () => {
   expect(validateCarb(null)).toBeNull()
   expect(validateCarb(-0.1)).toBe('VALUE_OUT_OF_RANGE')
   expect(validateCarb(0)).toBeNull()
-  expect(validateCarb(110)).toBeNull()
-  expect(validateCarb(110.1)).toBe('VALUE_OUT_OF_RANGE')
-  expect([null, 0, 45, 111].map((carbG) => isCounted({ source: 'carb', carbG }))).toEqual([false, true, true, false])
+  expect(validateCarb(300)).toBeNull()
+  expect(validateCarb(300.1)).toBe('VALUE_OUT_OF_RANGE')
+  expect([null, 0, 45, 301].map((carbG) => isCounted({ source: 'carb', carbG }))).toEqual([false, true, true, false])
   expect(buildCalculateRequest([dbItem, { source: 'carb', carbG: 45.5 }], 8, 'strong', settings, true)?.items[1]).toEqual({
     source: 'carb', carb_g: 45.5,
   })
-  expect(buildCalculateRequest([{ source: 'carb', carbG: 111 }], 8, 'strong', settings, true)).toBeNull()
+  expect(buildCalculateRequest([{ source: 'carb', carbG: 301 }], 8, 'strong', settings, true)).toBeNull()
 })
