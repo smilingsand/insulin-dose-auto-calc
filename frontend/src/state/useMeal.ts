@@ -49,6 +49,11 @@ export function useMeal(datasetId: string) {
     [],
   )
   const clearItems = useCallback(() => setState((s) => ({ ...s, items: [], expandedUid: null })), [])
+  // 重新开始（PRD 3.11）：食品、血糖、强/弱都回到刚打开页面的状态；食品表不变
+  const resetMeal = useCallback(
+    () => setState((s) => ({ datasetId: s.datasetId, items: [], expandedUid: null, bg: null, icrMode: 'strong' })),
+    [],
+  )
   const expandItem = useCallback((uid: number) => setState((s) => ({ ...s, expandedUid: uid })), [])
   const setItemWeight = useCallback(
     (uid: number, weightG: number | null) =>
@@ -91,6 +96,7 @@ export function useMeal(datasetId: string) {
     addItem,
     removeItem,
     clearItems,
+    resetMeal,
     expandItem,
     setItemWeight,
     setItemServings,

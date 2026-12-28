@@ -261,5 +261,6 @@
   "calc.itemCarbInvalid": "碳水超出范围",
   "calc.itemSummaryCarb": "碳水 {{carb}} g",
   "result.carbDirect": "碳水（直接输入）",
-  "help.formula.direct": "已经知道碳水克数时，可以直接填写，跳过第一行的换算。"
+  "help.formula.direct": "已经知道碳水克数时，可以直接填写，跳过第一行的换算。",
+  "calc.startOver": "重新开始"
 }

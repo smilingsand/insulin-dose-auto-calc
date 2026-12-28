@@ -261,5 +261,6 @@
   "calc.itemCarbInvalid": "Carbohydrate out of range",
   "calc.itemSummaryCarb": "Carbohydrate {{carb}} g",
   "result.carbDirect": "Carbohydrate (entered directly)",
-  "help.formula.direct": "If you already know the grams of carbs, you can enter them directly and skip the first line."
+  "help.formula.direct": "If you already know the grams of carbs, you can enter them directly and skip the first line.",
+  "calc.startOver": "Start over"
 }

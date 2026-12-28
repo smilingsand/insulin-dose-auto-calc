@@ -69,6 +69,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const [confirmClear, setConfirmClear] = useState(false)
   const [focusOnExpand, setFocusOnExpand] = useState(false) // 用户加入/展开食品后，光标放进重量框（返回本页时不抢焦点）
   const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [bgKey, setBgKey] = useState(0) // 血糖框自己存着输入的文字，重新开始时换 key 让它重建，否则会留着上一餐的数字
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const resultRef = useRef<HTMLElement>(null)
   const bgRef = useRef<HTMLInputElement>(null)
@@ -156,6 +157,18 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
         }),
       )
       .finally(() => setPendingKey((k) => (k === key ? null : k)))
+  }
+
+  // 重新开始（PRD 3.11）：回到刚打开页面的状态，设置不变
+  const onStartOver = () => {
+    meal.resetMeal()
+    setBgKey((k) => k + 1)
+    selectTab('search')
+    setAdding(false)
+    setConfirmClear(false)
+    setFocusOnExpand(false)
+    setOutcome(null)
+    window.scrollTo({ top: 0 })
   }
 
   const hypo = bgError === 'BG_HYPO' || shown?.errorCode === 'BG_HYPO'
@@ -340,6 +353,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
 
       <div className="grid grid-cols-2 items-start gap-3">
         <NumberField
+          key={bgKey}
           label={t('calc.bg')}
           unit={t('unit.mmolL')}
           value={meal.bg}
@@ -381,14 +395,24 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       )}
 
       {shown?.response && (
-        <ResultCard
-          ref={resultRef}
-          request={shown.request}
-          response={shown.response}
-          icrMode={shown.icrMode}
-          items={shown.items}
-          showBreakdown={settings.showBreakdown}
-        />
+        <>
+          <ResultCard
+            ref={resultRef}
+            request={shown.request}
+            response={shown.response}
+            icrMode={shown.icrMode}
+            items={shown.items}
+            showBreakdown={settings.showBreakdown}
+          />
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onStartOver}
+            className="min-h-12 w-full rounded-lg border border-blue-700 bg-white px-4 text-base font-medium text-blue-700 disabled:border-gray-300 disabled:text-gray-400"
+          >
+            {t('calc.startOver')}
+          </button>
+        </>
       )}
     </div>
   )
