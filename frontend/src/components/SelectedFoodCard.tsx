@@ -11,14 +11,14 @@ interface Props {
   item: MealItem
   onRemove: () => void
   visibleNutrients?: NutrientKey[]
-  invalid?: boolean // 重量未填或不合法时红框
-  children?: ReactNode // 重量 | 碳水 输入行
+  invalid?: boolean // 重量（或直接输入的碳水）未填或不合法时红框
+  children?: ReactNode // 重量 | 碳水 输入行；直接输入的碳水只有碳水一栏
 }
 
 // 展开的食品卡片（浅蓝底）：名称、每 100g 碳水、删除 → 重量 | 碳水 → 营养信息（设置中勾选的字段）→ 糖醇/纤维提示
 export default function SelectedFoodCard({ item, onRemove, visibleNutrients = [], invalid = false, children }: Props) {
   const { t, i18n } = useTranslation()
-  const name = mealItemName(item, i18n.language as Language, t('food.labelFoodDefault'))
+  const name = mealItemName(item, i18n.language as Language, t)
 
   return (
     <div
@@ -29,7 +29,9 @@ export default function SelectedFoodCard({ item, onRemove, visibleNutrients = []
         <div className="min-w-0">
           <p className="text-base font-semibold text-gray-900">{name.primary}</p>
           {name.secondary && <p className="text-sm text-gray-600">{name.secondary}</p>}
-          <p className="mt-1 text-base text-gray-800">{t('food.carbPer100g', { value: formatNumber(item.carbPer100g) })}</p>
+          {item.source !== 'carb' && (
+            <p className="mt-1 text-base text-gray-800">{t('food.carbPer100g', { value: formatNumber(item.carbPer100g) })}</p>
+          )}
           {item.source === 'label' && item.origin && (
             <p className="text-sm text-gray-600">{t(`food.origin.${item.origin}`)}</p>
           )}

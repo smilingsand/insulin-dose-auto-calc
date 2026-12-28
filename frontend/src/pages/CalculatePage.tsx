@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, calculateDose } from '../api/client'
+import CarbInput from '../components/CarbInput'
 import FoodSearch from '../components/FoodSearch'
 import IcrSelect from '../components/IcrSelect'
 import ItemWeightFields from '../components/ItemWeightFields'
@@ -26,7 +27,7 @@ interface Props {
   onGoSettings: () => void
 }
 
-type Tab = 'search' | 'label' | 'photo'
+type Tab = 'search' | 'label' | 'photo' | 'carb'
 const LABEL_TAB: Tab = 'label'
 
 interface Outcome {
@@ -43,6 +44,7 @@ interface Outcome {
 const ITEM_FIELD_LABELS: Record<string, string> = {
   weight_g: 'calc.weight',
   carb_per_100g: 'food.label.carbPer100g',
+  carb_g: 'food.carb.amount',
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -69,12 +71,14 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const resultRef = useRef<HTMLElement>(null)
+  const bgRef = useRef<HTMLInputElement>(null)
   const items = meal.items
 
   const tabs: { id: Tab; enabled: boolean }[] = [
     { id: 'search', enabled: true },
     { id: 'label', enabled: true },
     { id: 'photo', enabled: true },
+    { id: 'carb', enabled: true },
   ]
 
   const bgError = validateBg(meal.bg)
@@ -96,9 +100,11 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       ? 'calc.needFood'
       : counted.length === 0
         ? only
-          ? only.source === 'label' && only.perServing
-            ? 'calc.needServings'
-            : 'calc.needWeight'
+          ? only.source === 'carb'
+            ? 'calc.needCarb'
+            : only.source === 'label' && only.perServing
+              ? 'calc.needServings'
+              : 'calc.needWeight'
           : 'calc.needItemWeights'
         : meal.bg === null
           ? 'calc.needBg'
@@ -129,7 +135,10 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
     setDraft(null)
     setAdding(false)
     setConfirmClear(false)
-    setFocusOnExpand(true)
+    // 直接输入的碳水加入时已经填好，光标不留在卡片里，接着填血糖
+    const filled = item.source === 'carb'
+    setFocusOnExpand(!filled)
+    if (filled && meal.bg === null) bgRef.current?.focus()
   }
 
   const onCalculate = () => {
@@ -163,7 +172,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
       if (shown.items.length <= 1 || !snapshotItem) {
         return fieldKey ? t('calc.errorField', { field: t(fieldKey), message }) : message
       }
-      const name = mealItemName(snapshotItem, lang, t('food.labelFoodDefault')).primary
+      const name = mealItemName(snapshotItem, lang, t).primary
       const which = t('calc.itemRef', { n: index + 1, name })
       return t('calc.errorField', { field: fieldKey ? `${which} · ${t(fieldKey)}` : which, message })
     }
@@ -245,6 +254,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
                   item={item}
                   onWeight={(v) => meal.setItemWeight(item.uid, v)}
                   onServings={(v) => meal.setItemServings(item.uid, v)}
+                  onCarb={(v) => meal.setItemCarb(item.uid, v)}
                   autoFocus={focusOnExpand}
                 />
               </SelectedFoodCard>
@@ -290,8 +300,10 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
             />
           ) : tab === 'label' ? (
             <LabelInput key={draft?.key ?? 0} draft={draft?.value} onSubmit={addItem} />
-          ) : (
+          ) : tab === 'photo' ? (
             <PhotoTab onResult={onRecognition} onManual={manualLabel} />
+          ) : (
+            <CarbInput onSubmit={addItem} />
           )}
         </section>
       )}
@@ -333,6 +345,7 @@ export default function CalculatePage({ meal, onGoSettings }: Props) {
           value={meal.bg}
           onChange={meal.setBg}
           rangeKey="bg_mmol"
+          inputRef={bgRef}
           error={bgError === 'VALUE_OUT_OF_RANGE' ? bgError : undefined}
           invalid={bgError === 'BG_HYPO'}
           compact

@@ -33,7 +33,7 @@ test('the same food can be added twice, each with its own weight', () => {
   const [first, second] = result.current.items
   act(() => result.current.setItemWeight(first.uid, 100))
   act(() => result.current.setItemWeight(second.uid, 50))
-  expect(result.current.items.map((it) => it.weightG)).toEqual([100, 50])
+  expect(result.current.items.map((it) => it.source !== 'carb' && it.weightG)).toEqual([100, 50])
 })
 
 test('removing the expanded food expands the last remaining one', () => {

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { validateWeight } from '../lib/calcRequest'
+import { validateCarb, validateWeight } from '../lib/calcRequest'
 import { formatNumber } from '../lib/format'
 import { itemCarbG } from '../lib/mealCarb'
 import { RANGES } from '../params'
@@ -11,6 +11,7 @@ interface Props {
   item: MealItem
   onWeight: (weightG: number | null) => void
   onServings: (servings: number | null) => void
+  onCarb: (carbG: number | null) => void
   autoFocus?: boolean
 }
 
@@ -18,8 +19,23 @@ interface Props {
 const WEIGHT_ROW_LABEL = 'max-[420px]:min-h-12'
 
 // 一项食品的“重量 | 碳水”两栏（PRD 3.1）。标签食品按“每份”填写时左栏是份数（重量 = 份数 × 每份重量）。
-export default function ItemWeightFields({ item, onWeight, onServings, autoFocus }: Props) {
+// 直接输入的碳水没有重量，只有一个可修改的碳水框（PRD 3.10）。
+export default function ItemWeightFields({ item, onWeight, onServings, onCarb, autoFocus }: Props) {
   const { t } = useTranslation()
+  if (item.source === 'carb') {
+    return (
+      <NumberField
+        label={t('food.carb.amount')}
+        unit={t('unit.g')}
+        value={item.carbG}
+        onChange={onCarb}
+        rangeKey="carb_g"
+        error={validateCarb(item.carbG) ?? undefined}
+        compact
+        autoFocus={autoFocus}
+      />
+    )
+  }
   const weightError = validateWeight(item.weightG)
   const byServings = item.source === 'label' && item.perServing !== undefined
 

@@ -33,7 +33,7 @@ export default function ResultCard({ request, response, icrMode, items = [], sho
   const r = response
   const multi = r.items.length > 1
   const nameOf = (item: MealItem | undefined) =>
-    item ? mealItemName(item, i18n.language as Language, t('food.labelFoodDefault')).primary : ''
+    item ? mealItemName(item, i18n.language as Language, t).primary : ''
 
   const warningText = (code: string): string => {
     const key = `warning.${code}`
@@ -60,14 +60,24 @@ export default function ResultCard({ request, response, icrMode, items = [], sho
   const otherWarnings = r.warnings.filter((code) => code !== BESIDE_DOSE_WARNING)
 
   const rows: { label: string; value: string }[] = [
-    ...r.items.map((it, i) => ({
-      label: multi ? t('result.carbItem', { n: i + 1, name: nameOf(items[i]) }) : t('result.carb'),
-      value: t('result.carbFormula', {
-        weight: formatNumber(it.weight_g),
-        per100: formatNumber(it.carb_per_100g),
-        carb: formatNumber(it.carb_g, 1),
-      }),
-    })),
+    ...r.items.map((it, i) => {
+      const itemLabel = multi ? t('result.carbItem', { n: i + 1, name: nameOf(items[i]) }) : null
+      // 直接输入的碳水没有重量换算，只列出克数
+      if (it.weight_g === null || it.carb_per_100g === null) {
+        return {
+          label: itemLabel ?? t('result.carbDirect'),
+          value: t('result.gramValue', { value: formatNumber(it.carb_g, 1) }),
+        }
+      }
+      return {
+        label: itemLabel ?? t('result.carb'),
+        value: t('result.carbFormula', {
+          weight: formatNumber(it.weight_g),
+          per100: formatNumber(it.carb_per_100g),
+          carb: formatNumber(it.carb_g, 1),
+        }),
+      }
+    }),
     ...(multi
       ? [{ label: t('result.totalCarb'), value: t('result.gramValue', { value: formatNumber(r.total_carb_g, 1) }) }]
       : []),

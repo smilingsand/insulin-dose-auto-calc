@@ -20,7 +20,7 @@ async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
 
 
 _LOC_ROOTS = {"body", "query", "path"}
-_ITEM_SOURCES = {"database", "label"}  # 判别联合的标签，不属于字段路径
+_ITEM_SOURCES = {"database", "label", "carb"}  # 判别联合的标签，不属于字段路径
 
 
 def _field_from_loc(loc: tuple) -> str | None:

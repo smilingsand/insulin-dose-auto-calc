@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Language } from '../i18n'
-import { validateWeight } from '../lib/calcRequest'
+import { validateCarb, validateWeight } from '../lib/calcRequest'
 import { mealItemName } from '../lib/foodName'
 import { formatNumber } from '../lib/format'
 import { itemCarbG } from '../lib/mealCarb'
@@ -12,13 +12,19 @@ interface Props {
   onRemove: () => void
 }
 
-// 收起的食品行（T20，ARCHITECTURE 5.4）：名称 + "重量 · 碳水"（未填或越界时红字红框，并注明"未计入"）+ 小琥珀标签；点名称展开
+// 收起的食品行（T20，ARCHITECTURE 5.4）：名称 + "重量 · 碳水"（直接输入的碳水只有碳水；未填或越界时红字红框，并注明"未计入"）+ 小琥珀标签；点名称展开
 export default function MealItemRow({ item, onExpand, onRemove }: Props) {
   const { t, i18n } = useTranslation()
-  const name = mealItemName(item, i18n.language as Language, t('food.labelFoodDefault'))
+  const name = mealItemName(item, i18n.language as Language, t)
   const carb = itemCarbG(item)
   const problem =
-    item.weightG === null ? 'calc.itemMissingWeight' : validateWeight(item.weightG) ? 'calc.itemWeightInvalid' : null
+    item.source === 'carb'
+      ? item.carbG === null
+        ? 'calc.itemMissingCarb'
+        : validateCarb(item.carbG)
+          ? 'calc.itemCarbInvalid'
+          : null
+      : item.weightG === null ? 'calc.itemMissingWeight' : validateWeight(item.weightG) ? 'calc.itemWeightInvalid' : null
 
   return (
     <div
@@ -32,7 +38,9 @@ export default function MealItemRow({ item, onExpand, onRemove }: Props) {
             <span className="text-red-600">{t('calc.notCounted', { problem: t(problem) })}</span>
           ) : (
             <span className="text-gray-600">
-              {t('calc.itemSummary', { weight: formatNumber(item.weightG ?? 0), carb: carb === null ? '—' : formatNumber(carb, 1) })}
+              {item.source === 'carb'
+                ? t('calc.itemSummaryCarb', { carb: carb === null ? '—' : formatNumber(carb, 1) })
+                : t('calc.itemSummary', { weight: formatNumber(item.weightG ?? 0), carb: carb === null ? '—' : formatNumber(carb, 1) })}
             </span>
           )}
           {item.source === 'database' && item.sugarAlcohol && (

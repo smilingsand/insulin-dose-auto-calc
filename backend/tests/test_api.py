@@ -475,3 +475,57 @@ def test_nan_rejected(client):
 
 def test_bool_rejected(client):
     assert_error(client.post("/api/calculate", json=body(isf=True)), 422, "INVALID_REQUEST", "isf")
+
+
+# ---------- 直接输入碳水（T50，PRD 3.10） ----------
+
+
+def carb_item(carb_g):
+    return {"source": "carb", "carb_g": carb_g}
+
+
+def test_direct_carb_item(client):
+    # 医生参数：60 / 5 + (8 - 7) / 2 = 12.5 -> 12
+    params = {"icr": 5, "isf": 2, "target_bg": 7}
+    data = client.post("/api/calculate", json=body([carb_item(60)], **params)).json()
+    assert data == {
+        "items": [{"carb_per_100g": None, "weight_g": None, "carb_g": 60}],
+        "total_carb_g": 60,
+        "meal_part": 12,
+        "correction_part": 0.5,
+        "raw_dose": 12.5,
+        "dose": 12,
+        "warnings": ["DOSE_ROUNDED_DOWN"],
+    }
+    # 与碳水相同的标签食品结果一致
+    label = client.post("/api/calculate", json=body([label_item(60, 100)], **params)).json()
+    assert {**label, "items": None} == {**data, "items": None}
+
+
+def test_direct_carb_mixed_with_foods_is_float_safe(client):
+    # 0.1 + 0.2（标签 0.2 g/100 g × 100 g）+ 29.7 = 30；30 / 10 + (6.6 - 6) / 0.2 = 6
+    items = [carb_item(0.1), label_item(0.2, 100), carb_item(29.7)]
+    data = client.post("/api/calculate", json=body(items, bg_mmol=6.6, isf=0.2)).json()
+    assert data["total_carb_g"] == 30
+    assert data["dose"] == 6
+
+
+@pytest.mark.parametrize(
+    ("carb", "ok"), [(-0.1, False), (0, True), (0.5, True), (110, True), (110.1, False)]
+)
+def test_direct_carb_range(client, carb, ok):
+    resp = client.post("/api/calculate", json=body([db_item(), carb_item(carb)]))
+    if ok:
+        assert resp.status_code == 200
+    else:
+        assert_error(resp, 422, "VALUE_OUT_OF_RANGE", "items.1.carb_g")
+
+
+def test_direct_carb_still_blocked_by_hypo(client):
+    resp = client.post("/api/calculate", json=body([carb_item(60)], bg_mmol=3.9))
+    assert_error(resp, 422, "BG_HYPO", "bg_mmol")
+
+
+def test_direct_carb_missing_value(client):
+    resp = client.post("/api/calculate", json=body([{"source": "carb"}]))
+    assert_error(resp, 422, "INVALID_REQUEST", "items.0.carb_g")

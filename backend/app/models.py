@@ -35,7 +35,15 @@ class LabelItem(BaseModel):
     name: str | None = None
 
 
-MealItem = Annotated[DatabaseItem | LabelItem, Field(discriminator="source")]
+class CarbItem(BaseModel):
+    """直接输入碳水（PRD 3.10）：没有食品和重量，只有碳水克数。"""
+
+    model_config = _REQUEST_CONFIG
+    source: Literal["carb"]
+    carb_g: Number
+
+
+MealItem = Annotated[DatabaseItem | LabelItem | CarbItem, Field(discriminator="source")]
 
 
 class CalculateRequest(BaseModel):
@@ -50,8 +58,8 @@ class CalculateRequest(BaseModel):
 
 
 class CalculatedItem(BaseModel):
-    carb_per_100g: float
-    weight_g: float
+    carb_per_100g: float | None  # 直接输入碳水的项没有这两个值
+    weight_g: float | None
     carb_g: float
 
 

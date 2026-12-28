@@ -7,7 +7,7 @@ export interface Range {
   max: number
 }
 
-export type RangeKey = 'weight_g' | 'carb_per_100g' | 'bg_mmol' | 'icr' | 'isf' | 'target_bg' | 'dose_limit'
+export type RangeKey = 'weight_g' | 'carb_per_100g' | 'carb_g' | 'bg_mmol' | 'icr' | 'isf' | 'target_bg' | 'dose_limit'
 
 export const RANGES: Record<RangeKey, Range> = raw.input_ranges
 export const BG_HYPO_BELOW: number = raw.safety.bg_hypo_below

@@ -7,9 +7,15 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Request
 
-from backend.app.calculator import calculate_dose, carbs_from_weight
+from backend.app.calculator import calculate_dose, carbs_from_weight, to_decimal
 from backend.app.deps import get_dataset, get_food
-from backend.app.models import CalculatedItem, CalculateRequest, CalculateResponse, DatabaseItem
+from backend.app.models import (
+    CalculatedItem,
+    CalculateRequest,
+    CalculateResponse,
+    CarbItem,
+    DatabaseItem,
+)
 from backend.app.params import PARAMS
 from backend.app.validation import validate_calculate_request
 
@@ -27,6 +33,10 @@ def calculate(request: Request, req: CalculateRequest) -> CalculateResponse:
     total = Decimal(0)
     data_warnings: list[str] = []
     for i, item in enumerate(req.items):
+        if isinstance(item, CarbItem):  # 直接输入碳水：不经过重量换算
+            total += to_decimal(item.carb_g, "carb_g")
+            items.append(CalculatedItem(carb_per_100g=None, weight_g=None, carb_g=item.carb_g))
+            continue
         if isinstance(item, DatabaseItem):
             ds = get_dataset(request, item.dataset, f"items.{i}.dataset")
             food = get_food(ds, item.food_id, f"items.{i}.food_id")

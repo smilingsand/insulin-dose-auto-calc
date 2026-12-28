@@ -52,7 +52,19 @@ export function useMeal(datasetId: string) {
   const expandItem = useCallback((uid: number) => setState((s) => ({ ...s, expandedUid: uid })), [])
   const setItemWeight = useCallback(
     (uid: number, weightG: number | null) =>
-      setState((s) => ({ ...s, items: s.items.map((it) => (it.uid === uid ? { ...it, weightG } : it)) })),
+      setState((s) => ({
+        ...s,
+        items: s.items.map((it) => (it.uid === uid && it.source !== 'carb' ? { ...it, weightG } : it)),
+      })),
+    [],
+  )
+  // 直接输入碳水的项：没有重量，改的就是碳水克数
+  const setItemCarb = useCallback(
+    (uid: number, carbG: number | null) =>
+      setState((s) => ({
+        ...s,
+        items: s.items.map((it) => (it.uid === uid && it.source === 'carb' ? { ...it, carbG } : it)),
+      })),
     [],
   )
   // 按"每份"填写的标签食品：输入份数，重量 = 份数 × 每份重量（精确相乘）
@@ -82,6 +94,7 @@ export function useMeal(datasetId: string) {
     expandItem,
     setItemWeight,
     setItemServings,
+    setItemCarb,
     setBg,
     setIcrMode,
   }

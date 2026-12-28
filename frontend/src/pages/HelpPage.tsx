@@ -79,6 +79,7 @@ export default function HelpPage() {
             <strong>{t('help.formula.correction.lead')}</strong>
             {t('help.formula.correction.text')}
           </li>
+          <li>{t('help.formula.direct')}</li>
           <li>{t('help.formula.multi')}</li>
         </ul>
 

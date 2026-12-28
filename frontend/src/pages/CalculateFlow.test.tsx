@@ -146,7 +146,7 @@ test('without complete settings the button is disabled and the user is sent to s
 test('shows what is still missing', async () => {
   saveSettings()
   render(<App />)
-  expect(screen.getByText('Choose a food first.')).toBeInTheDocument()
+  expect(screen.getByText('Choose a food or enter carbohydrate first.')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('tab', { name: 'Label' }))
   await userEvent.type(screen.getByLabelText('Carbohydrate per 100 g'), '50')
   await userEvent.click(screen.getByRole('button', { name: 'Use this food' }))
@@ -266,7 +266,7 @@ test('T20: a food without a valid weight is marked "not counted" and left out of
   )
   expect(screen.getByTestId('meal-item-row')).toHaveTextContent('Weight not entered · not counted')
   expect(screen.getByTestId('total-carb')).toHaveTextContent('10 g') // 只算第二种 20 g × 50%
-  expect(screen.getByText(/1 food\(s\) without a valid weight are not counted/)).toBeInTheDocument()
+  expect(screen.getByText(/1 food\(s\) without a valid weight or carbohydrate amount are not counted/)).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Calculate' }))
   expect(JSON.parse(fetchMock.mock.calls[0][1].body).items).toEqual([{ source: 'label', carb_per_100g: 50, weight_g: 20 }])
@@ -276,7 +276,7 @@ test('T20: a food without a valid weight is marked "not counted" and left out of
   await userEvent.type(screen.getByLabelText('Weight (edible part only)'), '0000')
   expect(screen.queryByTestId('total-carb')).not.toBeInTheDocument() // 两种都没填好：没有合计
   expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled()
-  expect(screen.getByText('Some foods still need a weight (or number of servings).')).toBeInTheDocument()
+  expect(screen.getByText('Some foods still need a weight, number of servings or carbohydrate amount.')).toBeInTheDocument()
 })
 
 test('carbohydrate next to the weight is computed exactly from the weight and shown in grams', async () => {

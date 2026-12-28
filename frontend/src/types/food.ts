@@ -29,7 +29,7 @@ export interface SearchResponse {
   warnings: string[]
 }
 
-// 三种输入方式最终都产出 MealItem（ARCHITECTURE 5.2）；数据库项额外带展示用字段
+// 四种输入方式最终都产出 MealItem（ARCHITECTURE 5.2）；数据库项额外带展示用字段
 export type MealItem =
   | {
       source: 'database'
@@ -55,6 +55,8 @@ export type MealItem =
       origin?: LabelDraftOrigin
       weightG: number | null
     }
+  // 直接输入碳水（PRD 3.10）：没有食品和重量，只有克数
+  | { source: 'carb'; carbG: number | null }
 
 export function mealItemFromHit(dataset: string, hit: FoodHit): MealItem {
   return {
@@ -78,6 +80,7 @@ export type IcrMode = 'strong' | 'weak'
 export type CalculateItemRequest =
   | { source: 'database'; dataset: string; food_id: string; weight_g: number }
   | { source: 'label'; carb_per_100g: number; weight_g: number; name?: string }
+  | { source: 'carb'; carb_g: number }
 
 export interface CalculateRequest {
   items: CalculateItemRequest[]
@@ -90,7 +93,7 @@ export interface CalculateRequest {
 }
 
 export interface CalculateResponse {
-  items: { carb_per_100g: number; weight_g: number; carb_g: number }[]
+  items: { carb_per_100g: number | null; weight_g: number | null; carb_g: number }[] // 直接输入碳水的项前两个为 null
   total_carb_g: number
   meal_part: number
   correction_part: number

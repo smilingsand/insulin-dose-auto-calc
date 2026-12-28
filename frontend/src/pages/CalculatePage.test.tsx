@@ -151,7 +151,7 @@ test('T20: add a second food, switch tabs in the add area without losing foods, 
   expect(row).toHaveTextContent('150 g · carbohydrate ≈42.2 g')
   // 第二种还没填重量：不计入，合计不变；添加区没有标题和"取消"
   expect(screen.getByTestId('total-carb')).toHaveTextContent('≈42.2 g')
-  expect(screen.getByText('1 food(s) without a valid weight are not counted in the total carbohydrate or the dose.')).toBeInTheDocument()
+  expect(screen.getByText('1 food(s) without a valid weight or carbohydrate amount are not counted in the total carbohydrate or the dose.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
 
   await userEvent.type(weight, '20')

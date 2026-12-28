@@ -10,7 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from backend.app.errors import ApiError
-from backend.app.models import CalculateRequest, LabelItem
+from backend.app.models import CalculateRequest, CarbItem, LabelItem
 from backend.app.params import PARAMS, Params, Range
 
 VALUE_OUT_OF_RANGE = "VALUE_OUT_OF_RANGE"
@@ -60,6 +60,9 @@ def validate_calculate_request(req: CalculateRequest, params: Params = PARAMS) -
         raise ApiError(VALUE_OUT_OF_RANGE, "dose_min", 422)
 
     for i, item in enumerate(req.items):
+        if isinstance(item, CarbItem):
+            _check(item.carb_g, ranges.carb_g, f"items.{i}.carb_g")
+            continue
         _check(item.weight_g, ranges.weight_g, f"items.{i}.weight_g")
         if isinstance(item, LabelItem):
             _check(item.carb_per_100g, ranges.carb_per_100g, f"items.{i}.carb_per_100g")

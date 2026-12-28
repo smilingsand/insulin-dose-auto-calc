@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { initialSettings, type Settings } from '../state/settings'
 import type { MealItem } from '../types/food'
-import { buildCalculateRequest, validateBg, validateWeight } from './calcRequest'
+import { buildCalculateRequest, isCounted, validateBg, validateCarb, validateWeight } from './calcRequest'
 
 // 测试数据（ARCHITECTURE 4.4 公共设置），不是应用默认值
 const settings: Settings = { ...initialSettings(), icrStrong: 10, icrWeak: 15, isf: 2, targetBg: 6, doseMin: null, doseMax: 20 }
@@ -53,4 +53,17 @@ test('returns null when anything is missing or invalid (no default medical param
   expect(buildCalculateRequest([dbItem], null, 'strong', settings, true)).toBeNull()
   expect(buildCalculateRequest([dbItem], 3.9, 'strong', settings, true)).toBeNull()
   expect(buildCalculateRequest([dbItem], 34, 'strong', settings, true)).toBeNull()
+})
+
+test('direct carbohydrate (T50): 0–110 g per entry, sent as grams without a weight', () => {
+  expect(validateCarb(null)).toBeNull()
+  expect(validateCarb(-0.1)).toBe('VALUE_OUT_OF_RANGE')
+  expect(validateCarb(0)).toBeNull()
+  expect(validateCarb(110)).toBeNull()
+  expect(validateCarb(110.1)).toBe('VALUE_OUT_OF_RANGE')
+  expect([null, 0, 45, 111].map((carbG) => isCounted({ source: 'carb', carbG }))).toEqual([false, true, true, false])
+  expect(buildCalculateRequest([dbItem, { source: 'carb', carbG: 45.5 }], 8, 'strong', settings, true)?.items[1]).toEqual({
+    source: 'carb', carb_g: 45.5,
+  })
+  expect(buildCalculateRequest([{ source: 'carb', carbG: 111 }], 8, 'strong', settings, true)).toBeNull()
 })

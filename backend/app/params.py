@@ -47,6 +47,7 @@ class Range(_Section):
 class InputRanges(_Section):
     weight_g: Range
     carb_per_100g: Range
+    carb_g: Range  # 直接输入碳水，按每一项校验
     bg_mmol: Range
     icr: Range
     isf: Range

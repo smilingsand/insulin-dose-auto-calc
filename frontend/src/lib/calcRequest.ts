@@ -19,8 +19,15 @@ export function validateWeight(weightG: number | null): WeightError | null {
   return inRange('weight_g', weightG) ? null : 'VALUE_OUT_OF_RANGE'
 }
 
-// 重量已填且在允许范围内的食品才计入碳水合计和计算；没填好的不计入（2026-12-20 用户决定）
+// 直接输入的碳水：范围按每一项校验，不限制整餐合计（PRD 2.4）
+export function validateCarb(carbG: number | null): 'VALUE_OUT_OF_RANGE' | null {
+  if (carbG === null) return null
+  return inRange('carb_g', carbG) ? null : 'VALUE_OUT_OF_RANGE'
+}
+
+// 重量（或直接输入的碳水）已填且在允许范围内的食品才计入碳水合计和计算；没填好的不计入（2026-12-20 用户决定）
 export function isCounted(item: MealItem): boolean {
+  if (item.source === 'carb') return item.carbG !== null && validateCarb(item.carbG) === null
   return item.weightG !== null && validateWeight(item.weightG) === null
 }
 
@@ -28,7 +35,12 @@ export function icrFor(settings: Settings, mode: IcrMode): number | null {
   return mode === 'strong' ? settings.icrStrong : settings.icrWeak
 }
 
-function itemRequest(item: MealItem, weightG: number): CalculateItemRequest {
+// 没填好（未计入）的项返回 null
+function itemRequest(item: MealItem): CalculateItemRequest | null {
+  if (!isCounted(item)) return null
+  if (item.source === 'carb') return item.carbG === null ? null : { source: 'carb', carb_g: item.carbG }
+  const { weightG } = item
+  if (weightG === null) return null
   if (item.source === 'database') {
     // 后端按 food_id 查碳水，不信任前端的碳水值，所以这里不传
     return { source: 'database', dataset: item.dataset, food_id: item.foodId, weight_g: weightG }
@@ -56,8 +68,9 @@ export function buildCalculateRequest(
   if (bg === null || validateBg(bg) !== null) return null
   const itemReqs: CalculateItemRequest[] = []
   for (const item of items) {
-    if (item.weightG === null || validateWeight(item.weightG) !== null) return null
-    itemReqs.push(itemRequest(item, item.weightG))
+    const itemReq = itemRequest(item)
+    if (itemReq === null) return null
+    itemReqs.push(itemReq)
   }
   return {
     items: itemReqs,
