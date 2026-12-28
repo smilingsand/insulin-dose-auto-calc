@@ -62,7 +62,7 @@ project root
 | Location | Purpose |
 |---|---|
 | `src/pages/` | The three pages: Calculate, Settings and Help |
-| `src/components/` | The parts of the pages: food search, label input, result card, number fields, etc.; `photo/` is the Photo tab |
+| `src/components/` | The parts of the pages: food search, label input, direct carbohydrate input, result card, number fields, etc.; `photo/` is the Photo tab |
 | `src/state/` | What is currently entered: settings (stored in the browser), the foods in this meal, blood glucose and strong/weak (only in the page, not stored) |
 | `src/i18n/` | English and Chinese screen text (`en.json`, `zh.json`); every word on screen is here |
 | `src/lib/` | Small helpers: per-serving to per-100 g conversion, exact decimal rounding and addition (total carbohydrate), nutrient scaling, etc.; also the photo recognition order (barcode first, then nutrition table), barcode reading, text recognition and nutrition-table parsing |

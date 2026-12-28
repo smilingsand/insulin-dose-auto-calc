@@ -29,6 +29,8 @@ Carbohydrate (g) = food weight (g) × carbohydrate per 100 g (g) ÷ 100
 
 When a meal has several foods, each food's carbohydrate is calculated this way and then **all are added up** to give the meal's total carbohydrate, which is what step 2 uses. A food with no weight yet, or a weight outside the allowed range, is not counted in the total and not used in the calculation; the page marks it in red.
 
+If you already know the grams of carbohydrate, you can enter them directly on the **Carbs** tab and skip this conversion. The number is added to the total carbohydrate as it is, without any adjustment, and can be combined with other foods.
+
 **Step 2: the insulin dose**
 
 ```
@@ -87,7 +89,7 @@ It only tells you that a fair amount was dropped; **it does not change the dose*
 - Correction part: (9.0 − 7) ÷ 2 = 1
 - Total 13.41 → rounded down, dose **13 U**
 
-If the second food has no weight yet, it is not counted: the total carbohydrate is 52.05 g and the dose is 52.05 ÷ 5 + 1 = 11.41 → **11 U**. A red note says that 1 food without a valid weight is not counted.
+If the second food has no weight yet, it is not counted: the total carbohydrate is 52.05 g and the dose is 52.05 ÷ 5 + 1 = 11.41 → **11 U**. A red note says that 1 food without a valid weight or carbohydrate amount is not counted.
 
 ## 3. Safety rules
 
@@ -111,6 +113,7 @@ If a number is outside the ranges below, the tool refuses to calculate and says 
 |---|---|
 | Food weight | 1 – 3000 g |
 | Carbohydrate per 100 g (when entering a label) | 0 – 100 g |
+| Carbohydrate entered directly (each entry) | 0 – 110 g, the range of the doctor's tables; this limits each entry, not the meal total |
 | Current blood glucose | 1.0 – 33.3 mmol/L (below 4.0, see above) |
 | ICR (strong, weak) | above 0, up to 100 g/U |
 | ISF | above 0, up to 20 mmol/L/U |

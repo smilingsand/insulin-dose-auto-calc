@@ -45,7 +45,7 @@ Go back to the **Calculate** page and work from top to bottom.
 
 ### Step 1: choose the food
 
-There are three tabs at the top: **Search**, **Label**, **Photo**.
+There are four tabs at the top: **Search**, **Label**, **Photo**, **Carbs**. If you already know how many grams of carbohydrate you will eat, **Carbs** is the quickest.
 
 **Option 1: Search (recommended)**
 
@@ -79,19 +79,27 @@ The food name is optional. When done, tap **Use this food**.
 - Open Food Facts data is entered by volunteers and may be wrong or out of date.
 - Photographing a meal itself (recognising dishes) is not available yet.
 
+**Option 4: Carbs (when you already know the grams of carbohydrate)**
+
+1. Tap **Carbs** and enter the grams you will eat in **Carbohydrate amount**, from 0 to 110 g. **This is the grams of carbohydrate, not the weight of the food**: a 150 g bowl of cooked rice contains about 52 g of carbohydrate, so enter 52, not 150.
+2. Tap **Use this amount**. No weight is needed; the cursor moves straight to **Current blood glucose**.
+3. Above 110 g you see "Value out of range." and the amount cannot be used. Check whether you typed an extra digit.
+4. You can change the number in the card afterwards, or tap **+ Add food** and add more with any of the four options. Don't include a food in this number and also add it separately, or its carbohydrate is counted twice.
+
 Once a food is chosen, a blue food card appears. If you ticked nutrition items in settings, the card also shows the values per 100 g and for the weight you entered; items without data show "No data".
 
 **A meal with several foods**
 
-1. After the first food has a weight, a row appears below the card: **Total carbohydrate** on the left and **+ Add food** on the right. Tap it; the search box appears above "Total carbohydrate", and you choose another food with Search or Label. Up to 10 foods per meal; the same food can be added twice, each with its own weight.
+1. After the first food has a weight, a row appears below the card: **Total carbohydrate** on the left and **+ Add food** on the right. Tap it; the four tabs appear above "Total carbohydrate", and you add another food with any of them. Up to 10 foods per meal; the same food can be added twice, each with its own weight.
 2. The new food opens with the cursor in its weight box; earlier foods collapse into one line showing "weight · carbohydrate". Tap a line to open and edit it. "Total carbohydrate" and "+ Add food" always stay below all the foods.
 3. **The dose is calculated from "Total carbohydrate".** A food with no weight, or a weight out of range, is **not counted** in the total and not used in the calculation: it is marked in red ("Weight not entered · not counted"), and a red note under the total says how many foods are not counted. To count it, open it and enter the weight; if you don't want it, tap its **Remove**.
-4. To start over, tap **Clear meal** and confirm. Switching the food table in settings also clears all foods in the meal.
+4. To replace all foods before calculating, tap **Clear meal** and confirm (blood glucose is kept). To begin again after calculating, use **Start over** below the result. Switching the food table in settings also clears all foods in the meal.
 
 ### Step 2: enter the weight (or servings)
 
 - Foods chosen with Search: enter the grams you will eat in **Weight (edible part only)**. **Weigh only the part you can eat** (without stones, bones, peel, shells, etc.). The food table values are per edible part, so entering the whole weight with stones or shells overestimates the carbohydrate and the dose. **If you weighed the whole item, multiply the whole weight by the edible-portion percentage and enter that.** For example, dried apricots weigh 100 g whole and the table's edible portion is 25%: enter 25 g. See section 4.2 of [How It Works](how-it-works.md).
 - Label foods entered **Per serving**: enter the number of **Servings**; the total weight is shown below.
+- Carbohydrate entered with **Carbs**: there is no weight, so skip this step.
 - **Carbohydrate** on the right shows how much carbohydrate this amount contains. Compare it with the package or your experience to spot anything obviously wrong.
 
 ### Step 3: blood glucose and ICR
@@ -113,6 +121,10 @@ The page scrolls to **Result**:
 
 As soon as you change any input, the old result disappears and you must tap **Calculate** again. This is deliberate, so that you never inject based on an outdated result.
 
+**Next meal: tap Start over**
+
+There is a **Start over** button below the result. One tap clears the foods, blood glucose and result, sets ICR back to **Strong** and returns to the top of the page; your settings are not changed. It does not ask again and the tool keeps no history, so **note the dose before you clear it**.
+
 ## 4. What the messages mean
 
 | Message | Meaning | What to do |
@@ -124,7 +136,7 @@ As soon as you change any input, the old result disappears and you must tap **Ca
 | This food has no dietary fibre data, so fibre was not subtracted from its carbohydrate. … (amber; shown on the food card and the result) | This food's carbohydrate (most foods in the China table) has not had fibre subtracted. | Discuss with your doctor; if the food has a label, use **Label** instead. See section 4.1 of [How It Works](how-it-works.md). |
 | This food contains sugar alcohols, so its carbohydrate may be underestimated. | Such foods (often "sugar-free") may contain more carbohydrate than shown. | Discuss with your doctor how to handle it. |
 | Either of the two above followed by "(Foods: …)" | With several foods, the brackets list which foods are affected. | As above. |
-| N food(s) without a valid weight are not counted in the total carbohydrate or the dose. (red) | A food has no weight yet, or its weight is out of range, so it is not in the dose. | Open that food and enter the weight, or tap **Remove**. |
+| N food(s) without a valid weight or carbohydrate amount are not counted in the total carbohydrate or the dose. (red) | A food has no weight (or directly entered carbohydrate) yet, or the value is out of range, so it is not in the dose. | Open that food and enter the value, or tap **Remove**. |
 | Up to 10 foods per meal. | The meal already has 10 foods; **+ Add food** is disabled. | Remove a food you don't need first. |
 | Many foods match. Type more to narrow the list. | The search found too many foods. | Type a few more letters. |
 | Must be greater than 0. / Value out of range. / Required. | An input is not valid. | Check the field named and enter a value within the allowed range. |
